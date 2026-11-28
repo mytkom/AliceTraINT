@@ -137,7 +137,7 @@ func (h *TrainingDatasetHandler) Index(w http.ResponseWriter, r *http.Request) {
 
 func (h *TrainingDatasetHandler) List(w http.ResponseWriter, r *http.Request) {
 	type TemplateData struct {
-		TrainingDatasets []repository.TrainingDatasetListItem
+		TrainingDatasets []models.TrainingDataset
 		UserID           uint
 		Pager            datasetPager
 	}

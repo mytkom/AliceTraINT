@@ -1,7 +1,6 @@
 package repository_test
 
 import (
-	"database/sql/driver"
 	"encoding/json"
 	"testing"
 	"time"
@@ -167,15 +166,6 @@ func TestTrainingDatasetRepository_ListBounds(t *testing.T) {
 	}
 	mock.ExpectQuery(`SELECT training_datasets.id, training_datasets.name, training_datasets.user_id, training_datasets.created_at, training_datasets.updated_at,"User"."id" AS "User__id".*FROM "training_datasets" LEFT JOIN "users".*WHERE .*LOWER\(training_datasets.name\) LIKE LOWER\(\$1\) ESCAPE '!'.*training_datasets.user_id = \$2.*training_datasets.created_at >= \$3.*training_datasets.created_at < \$4.*"training_datasets"."deleted_at" IS NULL ORDER BY "training_datasets"."created_at","training_datasets"."id" LIMIT \$5 OFFSET \$6`).
 		WithArgs("%x!_!%%", 7, from, before, 26, 25).WillReturnRows(rows)
-	args := make([]driver.Value, 0, 26)
-	for id := 26; id <= 50; id++ {
-		args = append(args, id)
-	}
-	args = append(args, 3)
-	mock.ExpectQuery(`WITH periods AS .*json_array_elements.*WHERE training_datasets.id IN .*FROM previews WHERE period_number <= \$26 ORDER BY dataset_id, period_number`).
-		WithArgs(args...).WillReturnRows(sqlmock.NewRows([]string{
-		"dataset_id", "lhc_period", "file_count", "total_size", "dataset_files", "dataset_size", "period_count",
-	}).AddRow(26, "LHC24f3", 2, 30, 10, 100, 5))
 
 	page, err := repo.List(repository.TrainingDatasetListQuery{
 		Name: "x_%", OwnerID: 7, CreatedFrom: from, CreatedBefore: before, Sort: "oldest", Page: 2,
@@ -186,10 +176,6 @@ func TestTrainingDatasetRepository_ListBounds(t *testing.T) {
 	first := page.Datasets[0]
 	assert.Equal(t, uint(26), first.ID)
 	assert.Empty(t, first.AODFiles)
-	assert.Equal(t, 10, first.FileCount)
-	assert.Equal(t, uint64(100), first.TotalSize)
-	assert.Equal(t, 2, first.ExtraPeriods)
-	assert.Equal(t, []jalien.AODPeriodSummary{{LHCPeriod: "LHC24f3", FileCount: 2, TotalSize: 30}}, first.Periods)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
@@ -200,12 +186,16 @@ func TestTrainingDatasetRepository_DetailBounds(t *testing.T) {
 	repo := repository.NewTrainingDatasetRepository(db)
 	mock.ExpectQuery(`SELECT training_datasets.id, training_datasets.name, training_datasets.user_id, training_datasets.created_at, training_datasets.updated_at,"User"."id" AS "User__id".*WHERE "training_datasets"."id" = \$1 AND "training_datasets"."deleted_at" IS NULL.*LIMIT \$2`).
 		WithArgs(7, 1).WillReturnRows(sqlmock.NewRows([]string{"id", "name"}).AddRow(7, "Data"))
-	rows := sqlmock.NewRows([]string{"lhc_period", "run_number", "file_count", "total_size", "period_files", "period_size"})
-	for run := 51; run <= 101; run++ {
-		rows.AddRow("LHC24f3", run, 2, 30, 250, 3750)
+	rows := sqlmock.NewRows([]string{"lhc_period", "run_number", "file_count", "total_size"})
+	for run := 51; run <= 100; run++ {
+		rows.AddRow("LHC24f3", run, 2, 30)
 	}
-	mock.ExpectQuery(`WITH runs AS .*json_array_elements.*WHERE training_datasets.id = \$1.*FROM runs ORDER BY lhc_period, run_number LIMIT \$2 OFFSET \$3`).
+	rows.AddRow("LHC25h3", 1, 1, 30)
+	mock.ExpectQuery(`SELECT COALESCE.*run_number.*json_array_elements.*WHERE training_datasets.id = \$1 GROUP BY lhc_period, run_number ORDER BY lhc_period, run_number LIMIT \$2 OFFSET \$3`).
 		WithArgs(7, 51, 50).WillReturnRows(rows)
+	mock.ExpectQuery(`SELECT COALESCE.*file_count.*json_array_elements.*WHERE training_datasets.id = \$1 AND COALESCE.*IN \(\$2\) GROUP BY lhc_period`).
+		WithArgs(7, "LHC24f3").WillReturnRows(sqlmock.NewRows([]string{"lhc_period", "file_count", "total_size"}).
+		AddRow("LHC24f3", 250, 3750))
 
 	details, err := repo.Details(7, 2)
 	require.NoError(t, err)

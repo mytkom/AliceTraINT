@@ -5,7 +5,6 @@
         <thead>
             <tr>
                 <th scope="col">Name</th>
-                <th scope="col">Content</th>
                 <th scope="col">Created by</th>
                 <th scope="col">Created at</th>
                 <th scope="col">Last update</th>
@@ -16,16 +15,6 @@
             {{ range .TrainingDatasets }}
             <tr data-dataset-row>
                 <td><a class="task-name" href="/training-datasets/{{ .ID }}">{{ .Name }}</a></td>
-                <td>
-                    {{ range .Periods }}
-                    <div><strong>{{ .LHCPeriod }}</strong> · {{ .FileCount }} {{ if eq .FileCount 1 }}file{{ else }}files{{ end }} · {{ formatFileSizePretty .TotalSize }}</div>
-                    {{ else }}
-                    No AOD files
-                    {{ end }}
-                    {{ if .ExtraPeriods }}
-                    <div>+{{ .ExtraPeriods }} more · {{ .FileCount }} files · {{ formatFileSizePretty .TotalSize }} total</div>
-                    {{ end }}
-                </td>
                 <td>{{ .User.FirstName }} {{ .User.FamilyName }} ({{ .User.Username }})</td>
                 <td><time datetime="{{ .CreatedAt.Format "2006-01-02T15:04:05Z07:00" }}">{{ .CreatedAt.Format "02/01/2006 15:04 MST" }}</time></td>
                 <td><time datetime="{{ .UpdatedAt.Format "2006-01-02T15:04:05Z07:00" }}">{{ .UpdatedAt.Format "02/01/2006 15:04 MST" }}</time></td>

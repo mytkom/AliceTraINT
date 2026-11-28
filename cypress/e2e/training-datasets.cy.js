@@ -93,8 +93,8 @@ describe('Training Dataset Management', () => {
 
     it('pages the run summaries of another user’s dataset and keeps whole-period totals', () => {
         cy.visit('/training-datasets?name=Run+paging+fixture');
-        cy.get('[data-dataset-row]').should('have.length', 1).and('contain.text', '+2 more');
-        cy.get('[data-dataset-row]').should('contain.text', '13355 files');
+        cy.get('[data-dataset-row]').should('have.length', 1).and('contain.text', 'Niels Bohr');
+        cy.get('[data-dataset-row]').should('not.contain.text', 'LHC24f3');
         cy.contains('[data-dataset-row] a', 'Run paging fixture').click();
 
         cy.get('#dataset-content').should('contain.text', 'LHC24f3').and('contain.text', '10581 files');

@@ -38,7 +38,7 @@ Training uses simulated data only. Oxygen-oxygen and neon-neon productions need 
 
 ## Viewing and removing datasets
 
-**Datasets** shows 25 datasets per page, newest first by default. Each row shows its author and up to three periods with their file counts and sizes. If the dataset spans more periods, the row shows how many more there are and gives totals for the whole dataset.
+**Datasets** shows 25 datasets per page, newest first by default. Each row shows the dataset name, creator, creation date, and last update.
 
 Filter by dataset name, creator, or creation date. Search by name or username inside **Created by** and choose a creator. **Created from (UTC)** includes the selected day. **Created before (UTC)** ends at the start of the selected day. Choose a sort order and click **Apply**. Filters and sort order stay in the address as you move between pages.
 
