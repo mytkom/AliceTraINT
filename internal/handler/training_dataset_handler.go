@@ -40,13 +40,13 @@ func datasetPageNumber(value string, size int) int {
 func datasetListFilters(r *http.Request) (repository.TrainingDatasetListQuery, url.Values) {
 	values := r.URL.Query()
 	params := url.Values{}
-	for _, key := range []string{"name", "period", "from", "to"} {
+	for _, key := range []string{"name", "from", "to"} {
 		if value := strings.TrimSpace(values.Get(key)); value != "" {
 			params.Set(key, value)
 		}
 	}
 	query := repository.TrainingDatasetListQuery{
-		Name: params.Get("name"), Period: params.Get("period"), Sort: "newest",
+		Name: params.Get("name"), Sort: "newest",
 		Page: datasetPageNumber(values.Get("page"), repository.TrainingDatasetPageSize),
 	}
 	for _, option := range taskListSortOptions {
@@ -55,10 +55,6 @@ func datasetListFilters(r *http.Request) (repository.TrainingDatasetListQuery, u
 			params.Set("sort", query.Sort)
 			break
 		}
-	}
-	if run, err := strconv.ParseUint(strings.TrimSpace(values.Get("run")), 10, 64); err == nil {
-		query.Run = strconv.FormatUint(run, 10)
-		params.Set("run", query.Run)
 	}
 	if id, err := strconv.ParseUint(values.Get("owner"), 10, 32); err == nil {
 		query.OwnerID = uint(id)

@@ -165,20 +165,20 @@ func TestTrainingDatasetRepository_ListBounds(t *testing.T) {
 	for id := 26; id <= 51; id++ {
 		rows.AddRow(id, "Data")
 	}
-	mock.ExpectQuery(`SELECT training_datasets.id, training_datasets.name, training_datasets.user_id, training_datasets.created_at, training_datasets.updated_at,"User"."id" AS "User__id".*FROM "training_datasets" LEFT JOIN "users".*WHERE .*LOWER\(training_datasets.name\) LIKE LOWER\(\$1\) ESCAPE '!'.*training_datasets.user_id = \$2.*training_datasets.created_at >= \$3.*training_datasets.created_at < \$4.*EXISTS \(SELECT 1 FROM json_array_elements.* AS file WHERE LOWER\(file.value ->> 'LHCPeriod'\) = LOWER\(\$5\).*CAST\(\$6 AS NUMERIC\).*"training_datasets"."deleted_at" IS NULL ORDER BY "training_datasets"."created_at","training_datasets"."id" LIMIT \$7 OFFSET \$8`).
-		WithArgs("%x!_!%%", 7, from, before, "lhc24f3", "523397", 26, 25).WillReturnRows(rows)
-	args := make([]driver.Value, 0, 27)
+	mock.ExpectQuery(`SELECT training_datasets.id, training_datasets.name, training_datasets.user_id, training_datasets.created_at, training_datasets.updated_at,"User"."id" AS "User__id".*FROM "training_datasets" LEFT JOIN "users".*WHERE .*LOWER\(training_datasets.name\) LIKE LOWER\(\$1\) ESCAPE '!'.*training_datasets.user_id = \$2.*training_datasets.created_at >= \$3.*training_datasets.created_at < \$4.*"training_datasets"."deleted_at" IS NULL ORDER BY "training_datasets"."created_at","training_datasets"."id" LIMIT \$5 OFFSET \$6`).
+		WithArgs("%x!_!%%", 7, from, before, 26, 25).WillReturnRows(rows)
+	args := make([]driver.Value, 0, 26)
 	for id := 26; id <= 50; id++ {
 		args = append(args, id)
 	}
-	args = append(args, "lhc24f3", 3)
-	mock.ExpectQuery(`WITH periods AS .*json_array_elements.*WHERE training_datasets.id IN .*FROM previews WHERE period_number <= \$27 ORDER BY dataset_id, period_number`).
+	args = append(args, 3)
+	mock.ExpectQuery(`WITH periods AS .*json_array_elements.*WHERE training_datasets.id IN .*FROM previews WHERE period_number <= \$26 ORDER BY dataset_id, period_number`).
 		WithArgs(args...).WillReturnRows(sqlmock.NewRows([]string{
 		"dataset_id", "lhc_period", "file_count", "total_size", "dataset_files", "dataset_size", "period_count",
 	}).AddRow(26, "LHC24f3", 2, 30, 10, 100, 5))
 
 	page, err := repo.List(repository.TrainingDatasetListQuery{
-		Name: "x_%", Period: "lhc24f3", Run: "523397", OwnerID: 7, CreatedFrom: from, CreatedBefore: before, Sort: "oldest", Page: 2,
+		Name: "x_%", OwnerID: 7, CreatedFrom: from, CreatedBefore: before, Sort: "oldest", Page: 2,
 	})
 	require.NoError(t, err)
 	require.Len(t, page.Datasets, 25)

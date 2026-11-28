@@ -77,8 +77,6 @@ describe('Training Dataset Management', () => {
         cy.get('#dataset-owner-search').type('nbohr');
         cy.wait('@owners').its('response.body').should('have.length', 1);
         cy.contains('#dataset-owner-choices button', 'Niels Bohr').click();
-        cy.get('input[name="period"]').type('lhc24f3');
-        cy.get('input[name="run"]').type('523397');
         cy.contains('button', 'Apply').click();
         cy.location('search').should('contain', 'owner=2').and('not.contain', 'page=');
         cy.get(rows).should('have.length', 25).first().should('contain.text', '0001');
@@ -87,20 +85,10 @@ describe('Training Dataset Management', () => {
         cy.get(rows).first().should('contain.text', '0051');
         cy.reload();
         cy.get('#dataset-owner-value').should('have.text', 'Niels Bohr (nbohr)');
-        cy.get('input[name="period"]').should('have.value', 'lhc24f3');
-        cy.get('input[name="run"]').should('have.value', '523397');
         cy.go('back');
         cy.get(rows).first().should('contain.text', '0001');
         cy.go('forward');
         cy.get(rows).first().should('contain.text', '0051');
-    });
-
-    it('matches the period and run within the same dataset file', () => {
-        cy.visit('/training-datasets?name=Run+paging+fixture&period=lhc25h4&run=523397');
-        cy.contains('No training datasets to show.').should('be.visible');
-        cy.get('input[name="run"]').clear().type('600000');
-        cy.contains('button', 'Apply').click();
-        cy.get('[data-dataset-row]').should('have.length', 1).and('contain.text', 'Run paging fixture').and('contain.text', 'LHC25h4');
     });
 
     it('pages the run summaries of another user’s dataset and keeps whole-period totals', () => {

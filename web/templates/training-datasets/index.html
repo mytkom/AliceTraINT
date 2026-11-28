@@ -8,10 +8,6 @@
     <form method="get" action="/training-datasets" class="task-list-filters" autocomplete="off">
         <label>Dataset name <input type="search" name="name" value="{{ .Params.Get "name" }}"></label>
         {{ template "searchable_select" .OwnerSelect }}
-        <label>LHC period <input type="search" name="period" value="{{ .Params.Get "period" }}"></label>
-        <label>Run number
-            <input type="text" name="run" inputmode="numeric" pattern="[0-9]+" maxlength="20" value="{{ .Params.Get "run" }}">
-        </label>
         <div class="task-list-date">
             <label for="dataset-date-from">Created from (UTC)</label>
             <div class="task-list-date-field">
