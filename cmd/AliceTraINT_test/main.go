@@ -80,6 +80,9 @@ func serve(root string, baseline bool) error {
 	if err := seedTaskList(gormDB); err != nil {
 		return err
 	}
+	if err := seedDatasetList(gormDB); err != nil {
+		return err
+	}
 	if baseline {
 		if err := seedGalleries(gormDB, dataDir); err != nil {
 			return err

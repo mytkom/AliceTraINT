@@ -125,3 +125,29 @@ func seedTaskList(db *gorm.DB) error {
 	}
 	return db.CreateInBatches(&tasks, 100).Error
 }
+
+func seedDatasetList(db *gorm.DB) error {
+	created := time.Date(2024, 11, 20, 12, 0, 0, 0, time.UTC)
+	datasets := make([]models.TrainingDataset, 1000)
+	for i := range datasets {
+		datasets[i] = models.TrainingDataset{
+			Model:    gorm.Model{CreatedAt: created, UpdatedAt: created},
+			Name:     fmt.Sprintf("Paging dataset fixture %04d", i+1),
+			UserId:   uint(2 - i%2),
+			AODFiles: aods(1, 1, 523397, "2024", "LHC24f3"),
+		}
+	}
+	if err := db.CreateInBatches(&datasets, 100).Error; err != nil {
+		return err
+	}
+
+	runFiles := aods(10581, 55, 523397, "2024", "LHC24f3")
+	for i, count := range []int{700, 700, 700, 674} {
+		period := fmt.Sprintf("LHC25h%d", i+1)
+		runFiles = append(runFiles, aods(count, 100, 600000, "2025", period)...)
+	}
+	return db.Create(&models.TrainingDataset{
+		Model: gorm.Model{CreatedAt: created, UpdatedAt: created},
+		Name:  "Run paging fixture", UserId: 2, AODFiles: runFiles,
+	}).Error
+}

@@ -38,11 +38,17 @@ BASELINE_REPETITIONS=1 CHROME_BIN=chromium npm run test:baseline
 ```
 
 The JSON report is saved to `artifacts/browser/baseline/results.json`. It
-covers the first two pages of a 1,000-task filtered list, two AOD directories, a 6,000-file subset that refreshes the larger
-directory, and two tasks with 180 and 738 plot URLs. The task-list check requires 25 rows and one list request under 30 KB per page.
-The first-task-frame proxy is two animation frames after task rows appear.
-The AOD metadata is
-generated in Go. Each plot URL serves a 640×480 synthetic PNG through the
+covers the first two pages of 1,000-task and 1,000-dataset filtered lists,
+the first two run pages of a 13,355-file dataset, two AOD directories,
+a 6,000-file subset that refreshes the larger directory, and two tasks
+with 180 and 738 plot URLs. The task list must render 25 rows with one
+list request under 30 KB per page. The dataset list must render 25 rows
+with one list request under 40 KB and fewer than 500 document elements.
+Dataset details must render 50 run summaries with a document body under
+55 KB and fewer than 400 elements. List and detail frame proxies use two
+animation frames after the rows appear.
+
+The AOD metadata is generated in Go. Each plot URL serves a 640×480 synthetic PNG through the
 real authenticated file route. The payload is the same for all plots.
 
 Chrome runs headless at 1920×1080 over loopback with its HTTP cache disabled.

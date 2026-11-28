@@ -266,6 +266,26 @@ html:has(> .app-shell) {
     padding-right: 28px;
 }
 
+.task-list-filters .dataset-owner-filter {
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+    gap: 8px;
+}
+
+.task-list-filters .dataset-owner-filter input {
+    width: 1rem;
+    min-height: 0;
+    height: 1rem;
+    accent-color: var(--accent);
+}
+
+.dataset-name,
+.dataset-list-summary,
+#dataset-content {
+    overflow-wrap: anywhere;
+}
+
 .task-list-date {
     display: grid;
     gap: 4px;
@@ -548,7 +568,8 @@ html:has(> .app-shell) {
     display: block;
 }
 
-#task-list-error {
+#task-list-error,
+#dataset-list-error {
     border-color: var(--failed-ink);
     background: var(--failed);
     color: var(--failed-ink);

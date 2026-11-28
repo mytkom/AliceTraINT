@@ -10,7 +10,7 @@
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {{ range .Runs }}
-            <div class="grid grid-cols-3 gap-2 items-center p-2 rounded-md bg-sky-200 dark:bg-sky-600 text-sm text-center">
+            <div data-aod-run class="grid grid-cols-3 gap-2 items-center p-2 rounded-md bg-sky-200 dark:bg-sky-600 text-sm text-center">
                 <span class="font-medium">Run {{ .RunNumber }}</span>
                 <span>{{ .FileCount }} {{ if eq .FileCount 1 }}file{{ else }}files{{ end }}</span>
                 <span>{{ formatFileSizePretty .TotalSize }}</span>

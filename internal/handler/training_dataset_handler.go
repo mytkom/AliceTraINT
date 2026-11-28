@@ -4,10 +4,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mytkom/AliceTraINT/internal/db/models"
+	"github.com/mytkom/AliceTraINT/internal/db/repository"
 	"github.com/mytkom/AliceTraINT/internal/environment"
 	"github.com/mytkom/AliceTraINT/internal/jalien"
 	"github.com/mytkom/AliceTraINT/internal/middleware"
@@ -27,13 +30,92 @@ func NewTrainingDatasetHandler(env *environment.Env, service service.ITrainingDa
 	}
 }
 
+var datasetListSortOptions = []taskListOption{
+	{"newest", "Newest first"},
+	{"oldest", "Oldest first"},
+	{"name-asc", "Name (A–Z)"},
+	{"name-desc", "Name (Z–A)"},
+}
+
+func datasetPageNumber(value string, size int) int {
+	if page, err := strconv.Atoi(value); err == nil && page > 1 && page <= int(^uint(0)>>1)/size {
+		return page
+	}
+	return 1
+}
+
+func datasetListFilters(r *http.Request) (repository.TrainingDatasetListQuery, url.Values) {
+	values := r.URL.Query()
+	params := url.Values{}
+	for _, key := range []string{"name", "creator", "from", "to"} {
+		if value := strings.TrimSpace(values.Get(key)); value != "" {
+			params.Set(key, value)
+		}
+	}
+	query := repository.TrainingDatasetListQuery{
+		Name: params.Get("name"), Creator: params.Get("creator"), Sort: "newest",
+		Page: datasetPageNumber(values.Get("page"), repository.TrainingDatasetPageSize),
+	}
+	for _, option := range datasetListSortOptions {
+		if option.Value == values.Get("sort") {
+			query.Sort = option.Value
+			params.Set("sort", query.Sort)
+			break
+		}
+	}
+	if utils.IsUserScoped(r) {
+		params.Set("userScoped", "on")
+	}
+	if query.Page > 1 {
+		params.Set("page", strconv.Itoa(query.Page))
+	}
+	query.CreatedFrom = parseTaskListDate(params, "from")
+	query.CreatedBefore = parseTaskListDate(params, "to")
+	return query, params
+}
+
+type datasetPager struct {
+	Page                         int
+	Label, First, Previous, Next string
+}
+
+func datasetPageLinks(path string, params url.Values, page int, hasRows, hasNext bool, label string) datasetPager {
+	pageURL := func(number int) string {
+		if number == 1 {
+			params.Del("page")
+		} else {
+			params.Set("page", strconv.Itoa(number))
+		}
+		link := url.URL{Path: path, RawQuery: params.Encode()}
+		return link.String()
+	}
+	pager := datasetPager{Page: page, Label: label}
+	if page > 1 {
+		pager.First = pageURL(1)
+		if hasRows {
+			pager.Previous = pageURL(page - 1)
+		}
+	}
+	if hasNext {
+		pager.Next = pageURL(page + 1)
+	}
+	return pager
+}
+
 func (h *TrainingDatasetHandler) Index(w http.ResponseWriter, r *http.Request) {
 	type TemplateData struct {
-		Title string
+		Title       string
+		Params      url.Values
+		ListURL     string
+		Sort        string
+		SortOptions []taskListOption
 	}
 
+	query, params := datasetListFilters(r)
+	listURL := url.URL{Path: "/training-datasets/list", RawQuery: params.Encode()}
 	err := h.ExecuteTemplate(w, "training-datasets_index", TemplateData{
-		Title: "Training Datasets",
+		Title: "Training Datasets", Params: params, ListURL: listURL.String(),
+		Sort: query.Sort, SortOptions: datasetListSortOptions,
 	})
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, "unexpected internal server error", err)
@@ -43,7 +125,9 @@ func (h *TrainingDatasetHandler) Index(w http.ResponseWriter, r *http.Request) {
 
 func (h *TrainingDatasetHandler) List(w http.ResponseWriter, r *http.Request) {
 	type TemplateData struct {
-		TrainingDatasets []models.TrainingDataset
+		TrainingDatasets []repository.TrainingDatasetListItem
+		UserID           uint
+		Pager            datasetPager
 	}
 
 	user, ok := middleware.GetLoggedUser(r)
@@ -52,14 +136,19 @@ func (h *TrainingDatasetHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	trainingDatasets, err := h.Service.GetAll(user.ID, utils.IsUserScoped(r))
+	query, params := datasetListFilters(r)
+	if utils.IsUserScoped(r) {
+		query.OwnerID = user.ID
+	}
+	page, err := h.Service.List(query)
 	if err != nil {
 		handleServiceError(w, r, err)
 		return
 	}
 
 	err = h.ExecuteTemplate(w, "training-datasets_list", TemplateData{
-		TrainingDatasets: trainingDatasets,
+		TrainingDatasets: page.Datasets, UserID: user.ID,
+		Pager: datasetPageLinks("/training-datasets", params, query.Page, len(page.Datasets) > 0, page.HasNext, "Training dataset pages"),
 	})
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, "unexpected internal server error", err)
@@ -71,6 +160,8 @@ func (h *TrainingDatasetHandler) Show(w http.ResponseWriter, r *http.Request) {
 	type TemplateData struct {
 		Title           string
 		TrainingDataset models.TrainingDataset
+		Periods         []jalien.AODPeriodSummary
+		Pager           datasetPager
 	}
 
 	idStr := r.PathValue("id")
@@ -80,7 +171,8 @@ func (h *TrainingDatasetHandler) Show(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	trainingDataset, err := h.Service.GetByID(uint(id))
+	page := datasetPageNumber(r.URL.Query().Get("page"), repository.TrainingDatasetRunPageSize)
+	details, err := h.Service.Details(uint(id), page)
 	if err != nil {
 		handleServiceError(w, r, err)
 		return
@@ -88,7 +180,9 @@ func (h *TrainingDatasetHandler) Show(w http.ResponseWriter, r *http.Request) {
 
 	err = h.ExecuteTemplate(w, "training-datasets_show", TemplateData{
 		Title:           "Training Datasets",
-		TrainingDataset: *trainingDataset,
+		TrainingDataset: details.Dataset,
+		Periods:         details.Periods,
+		Pager:           datasetPageLinks(r.URL.Path, url.Values{}, page, len(details.Periods) > 0, details.HasNext, "Dataset run pages"),
 	})
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, "unexpected internal server error", err)
@@ -154,6 +248,7 @@ func (h *TrainingDatasetHandler) Delete(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	w.Header().Set("HX-Refresh", "true")
 	w.WriteHeader(http.StatusOK)
 }
 

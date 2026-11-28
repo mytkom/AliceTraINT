@@ -38,7 +38,11 @@ Training uses simulated data only. Oxygen-oxygen and neon-neon productions need 
 
 ## Viewing and removing datasets
 
-**Datasets** lists every dataset with its periods, number of files, total size and author. Tick **Show only mine** to see only your own. Click a name to see the dataset's files grouped by period and run.
+**Datasets** shows 25 datasets per page, newest first by default. Each row shows its author and up to three periods with their file counts and sizes. If the dataset spans more periods, the row shows how many more there are and gives totals for the whole dataset.
+
+Filter by dataset name, creator name or username, and creation date. **Created from (UTC)** includes the selected day. **Created before (UTC)** ends at the start of the selected day. Choose a sort order and click **Apply**, or tick **Show only mine** to see only your own datasets. Filters and sort order stay in the address as you move between pages.
+
+Click a dataset name to see its period and run summaries. Each page shows up to 50 runs. The count and size in a period heading cover the whole period, including runs on other pages.
 
 Click **Remove** to remove one of your own datasets. Training tasks that already use it keep it, but it can no longer be chosen for new tasks, and its name stays taken.
 

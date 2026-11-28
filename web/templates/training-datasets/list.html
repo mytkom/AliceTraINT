@@ -1,13 +1,13 @@
 {{ define "training-datasets_list" }}
 {{ range .TrainingDatasets }}
-<div hx-target="this" hx-swap="outerHTML"
+<div data-dataset-row
     class="flex flex-wrap w-full items-center justify-between gap-3 bg-sky-50 dark:bg-sky-900 hover:bg-white dark:hover:bg-sky-800 rounded-lg py-3 px-4">
-    <a href="/training-datasets/{{ .ID }}" class="text-xl font-bold shrink-0">
+    <a href="/training-datasets/{{ .ID }}" class="dataset-name text-xl font-bold">
         {{ .Name }}
     </a>
     <div class="dataset-list-summary flex flex-wrap items-center gap-3 flex-1 min-w-0">
-        {{ range summarizeAODByPeriod .AODFiles }}
-        <span class="inline-flex items-center gap-2 px-2 py-1 rounded-md bg-sky-200 dark:bg-sky-600 text-sm whitespace-nowrap">
+        {{ range .Periods }}
+        <span class="inline-flex items-center gap-2 px-2 py-1 rounded-md bg-sky-200 dark:bg-sky-600 text-sm flex-wrap">
             <span class="font-semibold">{{ .LHCPeriod }}</span>
             <span>{{ .FileCount }} {{ if eq .FileCount 1 }}file{{ else }}files{{ end }}</span>
             <span>{{ formatFileSizePretty .TotalSize }}</span>
@@ -15,13 +15,33 @@
         {{ else }}
         <span class="text-sm text-gray-600 dark:text-gray-300">No AOD files</span>
         {{ end }}
-        <span class="text-sm text-gray-700 dark:text-gray-200 whitespace-nowrap">
+        {{ if .ExtraPeriods }}
+        <span class="text-sm">+{{ .ExtraPeriods }} more</span>
+        <span class="text-sm">{{ .FileCount }} files · {{ formatFileSizePretty .TotalSize }} total</span>
+        {{ end }}
+        <span class="text-sm text-gray-700 dark:text-gray-200">
             by {{ .User.FirstName }} {{ .User.FamilyName }} ({{ .User.Username }})
         </span>
     </div>
+    {{ if eq .UserId $.UserID }}
     <button class="bg-red-600 hover:bg-red-400 text-gray-50 rounded-lg text-lg font-bold py-1 px-2 shrink-0"
-        hx-delete="/training-datasets/{{.ID}}"
+        hx-delete="/training-datasets/{{ .ID }}"
         hx-confirm="Are you sure you want to remove {{ .Name }}?">Remove</button>
+    {{ end }}
 </div>
+{{ else }}
+<p class="task-list-notice" role="status">No training datasets to show.</p>
+{{ end }}
+{{ template "training-datasets_pager" .Pager }}
+{{ end }}
+
+{{ define "training-datasets_pager" }}
+{{ if or .First .Next }}
+<nav class="task-list-pagination" aria-label="{{ .Label }}">
+    <span>Page {{ .Page }}</span>
+    {{ if and .First (not .Previous) }}<a href="{{ .First }}">First page</a>{{ end }}
+    {{ if .Previous }}<a href="{{ .Previous }}" rel="prev">Previous</a>{{ end }}
+    {{ if .Next }}<a href="{{ .Next }}" rel="next">Next</a>{{ end }}
+</nav>
 {{ end }}
 {{ end }}

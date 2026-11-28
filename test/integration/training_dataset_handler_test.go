@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +16,8 @@ import (
 	"github.com/mytkom/AliceTraINT/internal/jalien"
 	"github.com/mytkom/AliceTraINT/internal/monalisa"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestTrainingDatasetHandler_Index(t *testing.T) {
@@ -93,6 +97,76 @@ func TestTrainingDatasetHandler_List_UserScoped(t *testing.T) {
 	assert.NotContains(t, rr.Body.String(), "LHC24b1b2")
 }
 
+func TestTrainingDatasetHandler_ListFiltersAndPages(t *testing.T) {
+	ut, cleanup := setupIntegrationTest(t)
+	defer cleanup()
+
+	user := &models.User{CernPersonId: "12345", Username: "data-user", FirstName: "Casey", FamilyName: "Tester"}
+	other := &models.User{CernPersonId: "12346", Username: "other", Email: "other@example.com"}
+	require.NoError(t, ut.User.Create(user))
+	require.NoError(t, ut.User.Create(other))
+
+	created := time.Date(2024, 11, 20, 0, 0, 0, 0, time.UTC)
+	create := func(name string, owner uint, date time.Time) uint {
+		t.Helper()
+		dataset := models.TrainingDataset{Model: gorm.Model{CreatedAt: date}, Name: name, UserId: owner}
+		require.NoError(t, ut.TrainingDataset.Create(&dataset))
+		return dataset.ID
+	}
+	for i := 1; i <= 30; i++ {
+		create(fmt.Sprintf("Literal _%% %02d", i), user.ID, created)
+	}
+	create("Literal fake", user.ID, created)
+	create("Literal _% cutoff", user.ID, created.AddDate(0, 0, 1))
+	create("Literal _% too early", user.ID, created.Add(-time.Second))
+	create("Literal _% other owner", other.ID, created)
+	archived := create("Literal _% archived", user.ID, created)
+	require.NoError(t, ut.TrainingDataset.Delete(user.ID, archived))
+
+	request := func(path string) string {
+		t.Helper()
+		req, err := http.NewRequest("GET", path, nil)
+		require.NoError(t, err)
+		if req.URL.Path == "/training-datasets/list" {
+			HTMXReq(req)
+		}
+		rr := addSessionCookie(t, ut.Auth, req, user.ID)
+		ut.Router.ServeHTTP(rr, req)
+		require.Equal(t, http.StatusOK, rr.Code)
+		return rr.Body.String()
+	}
+	filters := url.Values{
+		"name": {"literal _%"}, "creator": {"CASEY tester"}, "sort": {"oldest"},
+		"from": {"20/11/2024"}, "to": {"2024-11-21"},
+	}
+	path := "/training-datasets/list?"
+	first := request(path + filters.Encode())
+	assert.Equal(t, 25, strings.Count(first, "data-dataset-row"))
+	assert.Contains(t, first, "Literal _% 01")
+	assert.Contains(t, first, "Literal _% 25")
+	assert.NotContains(t, first, "Literal _% 26")
+	assert.NotContains(t, first, "other owner")
+	assert.NotContains(t, first, "Literal fake")
+	assert.Contains(t, first, "page=2&amp;sort=oldest&amp;to=21%2F11%2F2024")
+	filters.Set("page", "2")
+	second := request(path + filters.Encode())
+	assert.Equal(t, 5, strings.Count(second, "data-dataset-row"))
+	assert.Contains(t, second, "Literal _% 30")
+	assert.NotContains(t, second, "archived")
+	assert.NotContains(t, second, "cutoff")
+	assert.NotContains(t, second, "too early")
+	assert.NotContains(t, second, `rel="next"`)
+	assert.Contains(t, second, `rel="prev"`)
+
+	filters.Set("page", "500")
+	assert.Contains(t, request(path+filters.Encode()), "First page")
+	filters.Set("page", "99999999999999999999999999")
+	filters.Set("sort", "invalid")
+	fallback := request(path + filters.Encode())
+	assert.Contains(t, fallback, "Literal _% 30")
+	assert.NotContains(t, fallback, "Literal _% 01")
+}
+
 func TestTrainingDatasetHandler_Show(t *testing.T) {
 	ut, cleanup := setupIntegrationTest(t)
 	defer cleanup()
@@ -119,6 +193,61 @@ func TestTrainingDatasetHandler_Show(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, rr.Code)
 	assert.Contains(t, rr.Body.String(), "LHC24b1b2")
+}
+
+func TestTrainingDatasetHandler_ShowGroupedRunPages(t *testing.T) {
+	ut, cleanup := setupIntegrationTest(t)
+	defer cleanup()
+
+	user := &models.User{CernPersonId: "12345", Username: "user1"}
+	owner := &models.User{CernPersonId: "12346", Username: "owner", Email: "owner@example.com"}
+	require.NoError(t, ut.User.Create(user))
+	require.NoError(t, ut.User.Create(owner))
+
+	dataset := models.TrainingDataset{Name: "Grouped dataset", UserId: owner.ID}
+	for run := uint64(100); run >= 50; run-- {
+		dataset.AODFiles = append(dataset.AODFiles, jalien.AODFile{
+			LHCPeriod: "LHC24f3", RunNumber: run, Size: 1000, Path: "unrendered/AO2D.root",
+		})
+	}
+	dataset.AODFiles = append(dataset.AODFiles,
+		jalien.AODFile{LHCPeriod: "LHC24f3", RunNumber: 100, Size: 1000},
+		jalien.AODFile{LHCPeriod: "LHC25h3c", RunNumber: 100, Size: 3000},
+	)
+	require.NoError(t, ut.TrainingDataset.Create(&dataset))
+
+	request := func(method, query string, status int) string {
+		t.Helper()
+		req, err := http.NewRequest(method, fmt.Sprintf("/training-datasets/%d%s", dataset.ID, query), nil)
+		require.NoError(t, err)
+		if method == "DELETE" {
+			HTMXReq(req)
+		}
+		rr := addSessionCookie(t, ut.Auth, req, user.ID)
+		ut.Router.ServeHTTP(rr, req)
+		require.Equal(t, status, rr.Code)
+		return rr.Body.String()
+	}
+	first := request("GET", "", http.StatusOK)
+	assert.Equal(t, 50, strings.Count(first, "data-aod-run"))
+	assert.Contains(t, first, "52 files")
+	assert.Contains(t, first, "Run 50")
+	assert.NotContains(t, first, "Run 100")
+	assert.NotContains(t, first, "AO2D.root")
+	assert.Contains(t, first, `rel="next"`)
+
+	second := request("GET", "?page=2", http.StatusOK)
+	assert.Equal(t, 2, strings.Count(second, "data-aod-run"))
+	assert.Equal(t, 2, strings.Count(second, "Run 100"))
+	assert.Contains(t, second, "52 files")
+	assert.Contains(t, second, "2 files")
+	assert.Contains(t, second, "LHC25h3c")
+	assert.NotContains(t, second, `rel="next"`)
+	assert.Contains(t, request("GET", "?page=3", http.StatusOK), "No runs on this page.")
+	request("DELETE", "", http.StatusOK)
+	request("GET", "", http.StatusOK)
+	require.NoError(t, ut.TrainingDataset.Delete(owner.ID, dataset.ID))
+	request("GET", "", http.StatusNotFound)
 }
 
 func TestTrainingDatasetHandler_Show_NotFound(t *testing.T) {
