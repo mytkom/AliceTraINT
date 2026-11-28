@@ -136,7 +136,7 @@ func TestTrainingDatasetHandler_ListFiltersAndPages(t *testing.T) {
 		return rr.Body.String()
 	}
 	filters := url.Values{
-		"name": {"literal _%"}, "creator": {"CASEY tester"}, "sort": {"oldest"},
+		"name": {"literal _%"}, "owner": {fmt.Sprint(user.ID)}, "sort": {"oldest"},
 		"from": {"20/11/2024"}, "to": {"2024-11-21"},
 	}
 	path := "/training-datasets/list?"
@@ -165,6 +165,43 @@ func TestTrainingDatasetHandler_ListFiltersAndPages(t *testing.T) {
 	fallback := request(path + filters.Encode())
 	assert.Contains(t, fallback, "Literal _% 30")
 	assert.NotContains(t, fallback, "Literal _% 01")
+}
+
+func TestTrainingDatasetHandler_OwnerChoices(t *testing.T) {
+	ut, cleanup := setupIntegrationTest(t)
+	defer cleanup()
+
+	for i := 0; i < 27; i++ {
+		user := &models.User{
+			CernPersonId: fmt.Sprint(i), Username: fmt.Sprintf("author%02d", i),
+			FirstName: "Dataset", FamilyName: fmt.Sprintf("Creator %02d", i), Email: fmt.Sprintf("owner%d@example.com", i),
+		}
+		require.NoError(t, ut.User.Create(user))
+		dataset := &models.TrainingDataset{Name: user.Username, UserId: user.ID}
+		require.NoError(t, ut.TrainingDataset.Create(dataset))
+	}
+	unused := &models.User{CernPersonId: "unused", Username: "authorUnused", Email: "unused@example.com"}
+	require.NoError(t, ut.User.Create(unused))
+	archived := &models.TrainingDataset{Name: "Archived", UserId: unused.ID}
+	require.NoError(t, ut.TrainingDataset.Create(archived))
+	require.NoError(t, ut.TrainingDataset.Delete(unused.ID, archived.ID))
+
+	request := func(query string) []map[string]any {
+		t.Helper()
+		req, err := http.NewRequest("GET", "/training-datasets/filter-choices/owner?q="+url.QueryEscape(query), nil)
+		require.NoError(t, err)
+		rr := addSessionCookie(t, ut.Auth, req, unused.ID)
+		ut.Router.ServeHTTP(rr, req)
+		require.Equal(t, http.StatusOK, rr.Code)
+		var owners []map[string]any
+		require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &owners))
+		return owners
+	}
+	assert.Len(t, request("author"), 25)
+	assert.Empty(t, request("authorunused"))
+	owners := request("CREATOR 26")
+	require.Len(t, owners, 1)
+	assert.Equal(t, "Dataset Creator 26 (author26)", owners[0]["name"])
 }
 
 func TestTrainingDatasetHandler_Show(t *testing.T) {

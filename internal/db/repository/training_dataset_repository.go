@@ -15,7 +15,7 @@ const TrainingDatasetRunPageSize = 50
 const trainingDatasetPeriodPreviewSize = 3
 
 type TrainingDatasetListQuery struct {
-	Name, Creator, Sort        string
+	Name, Period, Run, Sort    string
 	CreatedFrom, CreatedBefore time.Time
 	OwnerID                    uint
 	Page                       int
@@ -46,6 +46,7 @@ type TrainingDatasetRepository interface {
 	GetAll() ([]models.TrainingDataset, error)
 	GetAllUser(userId uint) ([]models.TrainingDataset, error)
 	List(query TrainingDatasetListQuery) (TrainingDatasetPage, error)
+	OwnerChoices(search string, selected uint) ([]TrainingTaskFilterChoice, error)
 	Details(id uint, page int) (TrainingDatasetDetails, error)
 	Delete(userId uint, id uint) error
 }
@@ -92,14 +93,10 @@ func (r *trainingDatasetRepository) GetAllUser(userId uint) ([]models.TrainingDa
 
 func (r *trainingDatasetRepository) List(query TrainingDatasetListQuery) (TrainingDatasetPage, error) {
 	db := r.db.Model(&models.TrainingDataset{}).
-		Select("training_datasets.id, training_datasets.name, training_datasets.user_id").
+		Select("training_datasets.id, training_datasets.name, training_datasets.user_id, training_datasets.created_at, training_datasets.updated_at").
 		Joins("User")
 	if query.Name != "" {
 		db = db.Where("LOWER(training_datasets.name) LIKE LOWER(?) ESCAPE '!'", taskListPattern(query.Name))
-	}
-	if query.Creator != "" {
-		db = db.Where(`LOWER(COALESCE("User".first_name, '') || ' ' || COALESCE("User".family_name, '') ||
-			' ' || COALESCE("User".username, '')) LIKE LOWER(?) ESCAPE '!'`, taskListPattern(query.Creator))
 	}
 	if query.OwnerID != 0 {
 		db = db.Where("training_datasets.user_id = ?", query.OwnerID)
@@ -111,10 +108,25 @@ func (r *trainingDatasetRepository) List(query TrainingDatasetListQuery) (Traini
 		db = db.Where("training_datasets.created_at < ?", query.CreatedBefore)
 	}
 
+	if query.Period != "" || query.Run != "" {
+		// Apply both predicates to the same file so a run in a different
+		// period cannot satisfy the combined filter.
+		files := r.db.Table(r.aodFileRows() + " AS file").Select("1")
+		if query.Period != "" {
+			files = files.Where("LOWER(file.value ->> 'LHCPeriod') = LOWER(?)", query.Period)
+		}
+		if query.Run != "" {
+			files = files.Where("CAST(COALESCE(file.value ->> 'RunNumber', '0') AS NUMERIC) = CAST(? AS NUMERIC)", query.Run)
+		}
+		db = db.Where("EXISTS (?)", files)
+	}
+
 	column, desc := "created_at", true
 	switch query.Sort {
 	case "oldest":
 		desc = false
+	case "updated":
+		column = "updated_at"
 	case "name-asc", "name-desc":
 		column, desc = "name", query.Sort == "name-desc"
 	}
@@ -158,11 +170,13 @@ func (r *trainingDatasetRepository) List(query TrainingDatasetListQuery) (Traini
 				SUM(file_count) OVER (PARTITION BY dataset_id) AS dataset_files,
 				SUM(total_size) OVER (PARTITION BY dataset_id) AS dataset_size,
 				COUNT(*) OVER (PARTITION BY dataset_id) AS period_count,
-				ROW_NUMBER() OVER (PARTITION BY dataset_id ORDER BY lhc_period) AS period_number
+				ROW_NUMBER() OVER (
+					PARTITION BY dataset_id ORDER BY CASE WHEN LOWER(lhc_period) = LOWER(?) THEN 0 ELSE 1 END, lhc_period
+				) AS period_number
 			FROM periods
 		)
 		SELECT dataset_id, lhc_period, file_count, total_size, dataset_files, dataset_size, period_count
-		FROM previews WHERE period_number <= ? ORDER BY dataset_id, period_number`, ids, trainingDatasetPeriodPreviewSize).
+		FROM previews WHERE period_number <= ? ORDER BY dataset_id, period_number`, ids, query.Period, trainingDatasetPeriodPreviewSize).
 		Scan(&periods).Error
 	if err != nil {
 		return TrainingDatasetPage{}, err
@@ -182,6 +196,13 @@ func (r *trainingDatasetRepository) List(query TrainingDatasetListQuery) (Traini
 		item.ExtraPeriods = max(0, period.PeriodCount-trainingDatasetPeriodPreviewSize)
 	}
 	return page, nil
+}
+
+func (r *trainingDatasetRepository) OwnerChoices(search string, selected uint) ([]TrainingTaskFilterChoice, error) {
+	db := r.db.Table("users").Select("id, " + ownerFilterLabel + " AS name").
+		Where("users.deleted_at IS NULL").
+		Where("EXISTS (SELECT 1 FROM training_datasets WHERE training_datasets.user_id = users.id AND training_datasets.deleted_at IS NULL)")
+	return listFilterChoices(db, ownerFilterLabel, search, selected)
 }
 
 func (r *trainingDatasetRepository) Details(id uint, page int) (TrainingDatasetDetails, error) {
@@ -286,4 +307,9 @@ func (m *MockTrainingDatasetRepository) List(query TrainingDatasetListQuery) (Tr
 func (m *MockTrainingDatasetRepository) Details(id uint, page int) (TrainingDatasetDetails, error) {
 	args := m.Called(id, page)
 	return args.Get(0).(TrainingDatasetDetails), args.Error(1)
+}
+
+func (m *MockTrainingDatasetRepository) OwnerChoices(search string, selected uint) ([]TrainingTaskFilterChoice, error) {
+	args := m.Called(search, selected)
+	return args.Get(0).([]TrainingTaskFilterChoice), args.Error(1)
 }

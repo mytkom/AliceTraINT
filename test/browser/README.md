@@ -42,8 +42,9 @@ covers the first two pages of 1,000-task and 1,000-dataset filtered lists,
 the first two run pages of a 13,355-file dataset, two AOD directories,
 a 6,000-file subset that refreshes the larger directory, and two tasks
 with 180 and 738 plot URLs. The task list must render 25 rows with one
-list request under 30 KB per page. The dataset list must render 25 rows
-with one list request under 40 KB and fewer than 500 document elements.
+list request under 30 KB per page. With period and run filters applied,
+the dataset list must render 25 rows with one list request under 40 KB
+and fewer than 500 document elements.
 Dataset details must render 50 run summaries with a document body under
 55 KB and fewer than 400 elements. List and detail frame proxies use two
 animation frames after the rows appear.

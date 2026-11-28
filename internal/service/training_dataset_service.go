@@ -13,6 +13,7 @@ import (
 
 type ITrainingDatasetService interface {
 	List(query repository.TrainingDatasetListQuery) (repository.TrainingDatasetPage, error)
+	OwnerChoices(search string, selected uint) ([]repository.TrainingTaskFilterChoice, error)
 	Details(id uint, page int) (repository.TrainingDatasetDetails, error)
 	GetAll(loggedUserId uint, userScoped bool) ([]models.TrainingDataset, error)
 	GetByID(id uint) (*models.TrainingDataset, error)
@@ -83,6 +84,14 @@ func (s *TrainingDatasetService) List(query repository.TrainingDatasetListQuery)
 		return page, InternalError("list training datasets", err)
 	}
 	return page, nil
+}
+
+func (s *TrainingDatasetService) OwnerChoices(search string, selected uint) ([]repository.TrainingTaskFilterChoice, error) {
+	choices, err := s.TrainingDataset.OwnerChoices(search, selected)
+	if err != nil {
+		return nil, InternalError("find training dataset owners", err)
+	}
+	return choices, nil
 }
 
 func (s *TrainingDatasetService) Details(id uint, page int) (repository.TrainingDatasetDetails, error) {

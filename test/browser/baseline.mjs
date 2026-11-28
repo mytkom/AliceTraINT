@@ -281,7 +281,7 @@ try {
       samples.push({ rep, taskPage, matchingTasks: 1000, ...metrics });
     }
     for (const datasetPage of [1, 2]) {
-      await navigate(`/training-datasets?name=Paging+dataset+fixture&sort=oldest&page=${datasetPage}`);
+      await navigate(`/training-datasets?name=Paging+dataset+fixture&period=lhc24f3&run=523397&sort=oldest&page=${datasetPage}`);
       await until(() => evaluate('window.firstDatasetFrameMs'), 'first dataset list frame');
       const listMetrics = await evaluate(`(${datasetInBrowser})()`);
       if (listMetrics.rows !== 25 || listMetrics.listRequests !== 1 ||

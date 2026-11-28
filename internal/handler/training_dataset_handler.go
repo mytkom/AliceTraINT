@@ -30,13 +30,6 @@ func NewTrainingDatasetHandler(env *environment.Env, service service.ITrainingDa
 	}
 }
 
-var datasetListSortOptions = []taskListOption{
-	{"newest", "Newest first"},
-	{"oldest", "Oldest first"},
-	{"name-asc", "Name (A–Z)"},
-	{"name-desc", "Name (Z–A)"},
-}
-
 func datasetPageNumber(value string, size int) int {
 	if page, err := strconv.Atoi(value); err == nil && page > 1 && page <= int(^uint(0)>>1)/size {
 		return page
@@ -47,24 +40,37 @@ func datasetPageNumber(value string, size int) int {
 func datasetListFilters(r *http.Request) (repository.TrainingDatasetListQuery, url.Values) {
 	values := r.URL.Query()
 	params := url.Values{}
-	for _, key := range []string{"name", "creator", "from", "to"} {
+	for _, key := range []string{"name", "period", "from", "to"} {
 		if value := strings.TrimSpace(values.Get(key)); value != "" {
 			params.Set(key, value)
 		}
 	}
 	query := repository.TrainingDatasetListQuery{
-		Name: params.Get("name"), Creator: params.Get("creator"), Sort: "newest",
+		Name: params.Get("name"), Period: params.Get("period"), Sort: "newest",
 		Page: datasetPageNumber(values.Get("page"), repository.TrainingDatasetPageSize),
 	}
-	for _, option := range datasetListSortOptions {
+	for _, option := range taskListSortOptions {
 		if option.Value == values.Get("sort") {
 			query.Sort = option.Value
 			params.Set("sort", query.Sort)
 			break
 		}
 	}
-	if utils.IsUserScoped(r) {
-		params.Set("userScoped", "on")
+	if run, err := strconv.ParseUint(strings.TrimSpace(values.Get("run")), 10, 64); err == nil {
+		query.Run = strconv.FormatUint(run, 10)
+		params.Set("run", query.Run)
+	}
+	if id, err := strconv.ParseUint(values.Get("owner"), 10, 32); err == nil {
+		query.OwnerID = uint(id)
+	}
+	// Older links scope the list to the signed-in user.
+	if !values.Has("owner") && utils.IsUserScoped(r) {
+		if user, ok := middleware.GetLoggedUser(r); ok && user != nil {
+			query.OwnerID = user.ID
+		}
+	}
+	if query.OwnerID != 0 {
+		params.Set("owner", strconv.FormatUint(uint64(query.OwnerID), 10))
 	}
 	if query.Page > 1 {
 		params.Set("page", strconv.Itoa(query.Page))
@@ -109,13 +115,23 @@ func (h *TrainingDatasetHandler) Index(w http.ResponseWriter, r *http.Request) {
 		ListURL     string
 		Sort        string
 		SortOptions []taskListOption
+		OwnerSelect searchableSelectData
 	}
 
 	query, params := datasetListFilters(r)
+	owners, err := h.Service.OwnerChoices("", query.OwnerID)
+	if err != nil {
+		handleServiceError(w, r, err)
+		return
+	}
+	ownerSelect := searchableSelectData{
+		ID: "dataset-owner", Name: "owner", Label: "Created by", SearchLabel: "Search people",
+		EmptyLabel: "Anyone", Selected: query.OwnerID, SearchURL: "/training-datasets/filter-choices/owner",
+	}
 	listURL := url.URL{Path: "/training-datasets/list", RawQuery: params.Encode()}
-	err := h.ExecuteTemplate(w, "training-datasets_index", TemplateData{
+	err = h.ExecuteTemplate(w, "training-datasets_index", TemplateData{
 		Title: "Training Datasets", Params: params, ListURL: listURL.String(),
-		Sort: query.Sort, SortOptions: datasetListSortOptions,
+		Sort: query.Sort, SortOptions: taskListSortOptions, OwnerSelect: ownerSelect.withChoices(owners),
 	})
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, "unexpected internal server error", err)
@@ -137,9 +153,6 @@ func (h *TrainingDatasetHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	query, params := datasetListFilters(r)
-	if utils.IsUserScoped(r) {
-		query.OwnerID = user.ID
-	}
 	page, err := h.Service.List(query)
 	if err != nil {
 		handleServiceError(w, r, err)
@@ -153,6 +166,19 @@ func (h *TrainingDatasetHandler) List(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, "unexpected internal server error", err)
 		return
+	}
+}
+
+func (h *TrainingDatasetHandler) OwnerChoices(w http.ResponseWriter, r *http.Request) {
+	owners, err := h.Service.OwnerChoices(strings.TrimSpace(r.URL.Query().Get("q")), 0)
+	if err != nil {
+		handleServiceError(w, r, err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(owners); err != nil {
+		writeError(w, r, http.StatusInternalServerError, "unexpected internal server error", err)
 	}
 }
 
@@ -386,6 +412,11 @@ func InitTrainingDatasetRoutes(mux *http.ServeMux, env *environment.Env, jalien 
 	mux.Handle(fmt.Sprintf("GET /%s/list", prefix), middleware.Chain(
 		http.HandlerFunc(tjh.List),
 		validateHtmxMw,
+		authMw,
+	))
+
+	mux.Handle(fmt.Sprintf("GET /%s/filter-choices/owner", prefix), middleware.Chain(
+		http.HandlerFunc(tjh.OwnerChoices),
 		authMw,
 	))
 

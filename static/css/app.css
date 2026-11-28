@@ -266,26 +266,6 @@ html:has(> .app-shell) {
     padding-right: 28px;
 }
 
-.task-list-filters .dataset-owner-filter {
-    display: flex;
-    align-items: center;
-    min-height: 36px;
-    gap: 8px;
-}
-
-.task-list-filters .dataset-owner-filter input {
-    width: 1rem;
-    min-height: 0;
-    height: 1rem;
-    accent-color: var(--accent);
-}
-
-.dataset-name,
-.dataset-list-summary,
-#dataset-content {
-    overflow-wrap: anywhere;
-}
-
 .task-list-date {
     display: grid;
     gap: 4px;
@@ -514,6 +494,24 @@ html:has(> .app-shell) {
     font-weight: 650;
 }
 
+.dataset-remove {
+    padding: 4px 8px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--failed);
+    color: var(--failed-ink);
+    font-weight: 650;
+}
+
+.dataset-remove:hover {
+    text-decoration: underline;
+}
+
+.dataset-name,
+#dataset-content {
+    overflow-wrap: anywhere;
+}
+
 .task-dataset-deleted {
     color: var(--failed-ink);
 }
@@ -614,10 +612,6 @@ html:has(> .app-shell) {
 
     #menu-button {
         display: inline-flex;
-    }
-
-    .dataset-list-summary {
-        flex-basis: 100%;
     }
 
     .task-list {

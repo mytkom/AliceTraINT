@@ -40,7 +40,7 @@ Training uses simulated data only. Oxygen-oxygen and neon-neon productions need 
 
 **Datasets** shows 25 datasets per page, newest first by default. Each row shows its author and up to three periods with their file counts and sizes. If the dataset spans more periods, the row shows how many more there are and gives totals for the whole dataset.
 
-Filter by dataset name, creator name or username, and creation date. **Created from (UTC)** includes the selected day. **Created before (UTC)** ends at the start of the selected day. Choose a sort order and click **Apply**, or tick **Show only mine** to see only your own datasets. Filters and sort order stay in the address as you move between pages.
+Filter by dataset name, creator, creation date, LHC period, or run number. Search by name or username inside **Created by** and choose a creator. If you enter both a period and a run, the dataset must contain that run in that period. **Created from (UTC)** includes the selected day. **Created before (UTC)** ends at the start of the selected day. Choose a sort order and click **Apply**. Filters and sort order stay in the address as you move between pages.
 
 Click a dataset name to see its period and run summaries. Each page shows up to 50 runs. The count and size in a period heading cover the whole period, including runs on other pages.
 

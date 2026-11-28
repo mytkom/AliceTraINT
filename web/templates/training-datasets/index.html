@@ -2,12 +2,16 @@
 {{ template "header" . }}
 <section class="task-list">
     <header class="task-list-heading">
-        <h1>{{ .Title }}</h1>
+        <h1>Training datasets</h1>
         <a class="task-list-create" href="/training-datasets/new">Create Training Dataset</a>
     </header>
     <form method="get" action="/training-datasets" class="task-list-filters" autocomplete="off">
         <label>Dataset name <input type="search" name="name" value="{{ .Params.Get "name" }}"></label>
-        <label>Created by <input type="search" name="creator" value="{{ .Params.Get "creator" }}"></label>
+        {{ template "searchable_select" .OwnerSelect }}
+        <label>LHC period <input type="search" name="period" value="{{ .Params.Get "period" }}"></label>
+        <label>Run number
+            <input type="text" name="run" inputmode="numeric" pattern="[0-9]+" maxlength="20" value="{{ .Params.Get "run" }}">
+        </label>
         <div class="task-list-date">
             <label for="dataset-date-from">Created from (UTC)</label>
             <div class="task-list-date-field">
@@ -35,25 +39,22 @@
                 {{ end }}
             </select>
         </label>
-        <label class="dataset-owner-filter">
-            <input type="checkbox" name="userScoped"{{ if .Params.Has "userScoped" }} checked{{ end }}> Show only mine
-        </label>
         <div class="task-list-actions">
             <button type="submit">Apply</button>
             <a href="/training-datasets">Clear</a>
         </div>
     </form>
-    <div>
+    <div class="task-list-panel">
         <div id="spinner" class="display-htmx-indicator task-list-notice" role="status">Loading training datasets…</div>
-        <div class="flex flex-col gap-4" id="training-datasets-listing" hx-get="{{ .ListURL }}" hx-trigger="load" hx-indicator="#spinner"></div>
+        <div id="training-datasets-listing" hx-get="{{ .ListURL }}" hx-trigger="load" hx-indicator="#spinner"></div>
         <p id="dataset-list-error" class="task-list-notice" role="alert" hidden>Training datasets could not be loaded.</p>
     </div>
+    <script src="/static/js/searchable-select.js" defer></script>
     <script src="/static/js/task-list-dates.js" defer></script>
     <script>
         (() => {
             const listing = document.getElementById('training-datasets-listing');
             const form = listing.closest('section').querySelector('form');
-            form.elements.userScoped.addEventListener('change', () => form.requestSubmit());
             window.addEventListener('pageshow', (event) => {
                 if (event.persisted) form.reset();
             });
