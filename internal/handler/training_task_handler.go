@@ -449,8 +449,6 @@ func InitTrainingTaskRoutes(mux *http.ServeMux, env *environment.Env, ccdbServic
 	validateHtmxMw := middleware.NewValidateHTMXMw()
 	blockHtmxMw := middleware.NewBlockHTMXMw()
 
-	mux.Handle("GET /plot-thumbnails/{file...}", middleware.Chain(PlotThumbnail(fileService), middleware.NewAuthMw(env.IAuthService, false)))
-
 	mux.Handle(fmt.Sprintf("GET /%s", prefix), middleware.Chain(
 		http.HandlerFunc(tjh.Index),
 		blockHtmxMw,

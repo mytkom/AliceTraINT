@@ -6,7 +6,7 @@ describe('Results atlas', () => {
 
     for (const total of [180, 738]) {
         it(`bounds thumbnails, originals and markup for ${total} plots`, () => {
-            cy.intercept('GET', '/plot-thumbnails/**').as('thumb');
+            cy.intercept({ method: 'GET', pathname: '/data/**', query: { thumbnail: '1' } }).as('thumb');
             cy.intercept('GET', '/data/*.png').as('original');
             cy.contains('a', `Fixture gallery ${total}`).click();
             cy.contains('#plots [role=status]', `1–6 of ${total}`);

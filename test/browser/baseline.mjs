@@ -218,12 +218,14 @@ async function galleryInBrowser() {
     });
   }
   const nav = performance.getEntriesByType('navigation')[0];
-  const responses = prefix => performance.getEntriesByType('resource')
-    .filter(entry => new URL(entry.name).pathname.startsWith(prefix));
+  const plotResponses = thumbnail => performance.getEntriesByType('resource').filter(entry => {
+    const url = new URL(entry.name);
+    return url.pathname.startsWith('/data/') && (url.searchParams.get('thumbnail') === '1') === thumbnail;
+  });
   const cards = [...document.querySelectorAll('.plot-card')];
   await Promise.all(cards.map(card => card.querySelector('img').decode()));
-  const thumbnails = responses('/plot-thumbnails/');
-  const originalsBeforeOpen = responses('/data/').length;
+  const thumbnails = plotResponses(true);
+  const originalsBeforeOpen = plotResponses(false).length;
   const image = document.querySelector('.plot-viewer img');
   cards[0].click();
   await image.decode();
@@ -236,7 +238,7 @@ async function galleryInBrowser() {
     plotResponses: thumbnails.length,
     plotBodyBytes: thumbnails.reduce((total, entry) => total + entry.encodedBodySize, 0),
     originalsBeforeOpen,
-    originalsAfterNext: responses('/data/').length,
+    originalsAfterNext: plotResponses(false).length,
     fullSizeElements: document.querySelectorAll('.plot-viewer img[src]').length,
     plotElements: cards.length,
     documentElements: document.querySelectorAll('*').length,

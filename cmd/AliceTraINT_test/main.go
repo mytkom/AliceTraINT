@@ -146,7 +146,7 @@ func fixtureRouter(cfg *config.Config, repos *repository.RepositoryContext, auth
 	mux.Handle("GET /test-assets/htmx/", serveDirectory("/test-assets/htmx/", "node_modules/htmx.org/dist"))
 	mux.Handle("GET /test-assets/highlight/", serveDirectory("/test-assets/highlight/", "node_modules/@highlightjs/cdn-assets"))
 	mux.Handle("GET "+service.DataURLPrefix, middleware.Chain(
-		serveDirectory(service.DataURLPrefix, cfg.DataDirPath), middleware.NewAuthMw(authService, false)))
+		handler.DataFiles(files), middleware.NewAuthMw(authService, false)))
 	mux.HandleFunc("GET /login", authService.LoginHandler)
 	mux.HandleFunc("GET /callback", authService.CallbackHandler)
 

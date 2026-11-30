@@ -1,8 +1,6 @@
 package repository
 
 import (
-	"strings"
-
 	"github.com/mytkom/AliceTraINT/internal/db/models"
 	"gorm.io/gorm"
 )
@@ -11,10 +9,6 @@ const PlotPageSize = 6
 
 type Plot struct {
 	Name, Path, Category string
-}
-
-func (p Plot) Thumbnail() string {
-	return "/plot-thumbnails/" + strings.TrimPrefix(p.Path, "/data/")
 }
 
 type PlotPage struct {

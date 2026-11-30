@@ -22,16 +22,22 @@ func TestPlotThumbnail(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, png.Encode(file, image.NewRGBA(image.Rect(0, 0, 480, 640))))
 	require.NoError(t, file.Close())
-	preview := PlotThumbnail(service.NewLocalFileService(dir))
+	data := DataFiles(service.NewLocalFileService(dir))
 	request := func(path, tag string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodGet, "/plot-thumbnails/"+path, nil)
-		req.SetPathValue("file", path)
+		req := httptest.NewRequest(http.MethodGet, service.DataURLPrefix+path, nil)
 		req.Header.Set("If-None-Match", tag)
 		res := httptest.NewRecorder()
-		preview.ServeHTTP(res, req)
+		data.ServeHTTP(res, req)
 		return res
 	}
-	res := request(name, "")
+	original := request(name, "")
+	require.Equal(t, http.StatusOK, original.Code)
+	require.Equal(t, "image/png", original.Header().Get("Content-Type"))
+	originalConfig, err := png.DecodeConfig(original.Body)
+	require.NoError(t, err)
+	require.Equal(t, 480, originalConfig.Width)
+	require.Equal(t, 640, originalConfig.Height)
+	res := request(name+"?thumbnail=1", "")
 	require.Equal(t, http.StatusOK, res.Code)
 	require.Equal(t, "private, no-cache", res.Header().Get("Cache-Control"))
 	require.Equal(t, "image/jpeg", res.Header().Get("Content-Type"))
@@ -41,12 +47,12 @@ func TestPlotThumbnail(t *testing.T) {
 	require.Equal(t, 256, config.Height)
 	tag := res.Header().Get("ETag")
 	require.NotEmpty(t, tag)
-	cached := request(name, tag)
+	cached := request(name+"?thumbnail=1", tag)
 	require.Equal(t, http.StatusNotModified, cached.Code)
 	require.Empty(t, cached.Body.Bytes())
 	for _, path := range []string{"missing.png", "pion.onnx", "../outside.png"} {
-		require.Equal(t, http.StatusNotFound, request(path, "").Code)
+		require.Equal(t, http.StatusNotFound, request(path+"?thumbnail=1", "").Code)
 	}
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "invalid.png"), []byte("invalid"), 0600))
-	require.Equal(t, http.StatusUnprocessableEntity, request("invalid.png", "").Code)
+	require.Equal(t, http.StatusUnprocessableEntity, request("invalid.png?thumbnail=1", "").Code)
 }

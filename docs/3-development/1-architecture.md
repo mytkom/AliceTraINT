@@ -104,7 +104,7 @@ The two HTMX middleware keep full pages and partials apart. HTMX marks every req
 
 The routes that training modules call (`/training-machines/{id}/training-task` and the `/training-tasks/{id}/…` status and result routes) have no middleware of their own. Their handler checks the machine's secret key from the `Secret-Id` header and answers 401 if it does not match.
 
-Static files under `/static/` and `/docs/static/` are served without a login. Stored result files under `/data/` and plot previews under `/plot-thumbnails/` need a login, and a request without one gets 401 instead of a redirect.
+Static files under `/static/` and `/docs/static/` are served without a login. Stored result files under `/data/` require a login and return 401 for unauthenticated requests. Adding `?thumbnail=1` to an image URL requests its JPEG preview through the same route.
 
 ## Login and sessions
 

@@ -9,9 +9,14 @@ import (
 	"github.com/mytkom/AliceTraINT/internal/service"
 )
 
-func PlotThumbnail(files service.IFileService) http.Handler {
+func DataFiles(files *service.LocalFileService) http.Handler {
+	originals := http.StripPrefix(service.DataURLPrefix, http.FileServer(http.Dir(files.BasePath)))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		file, err := files.OpenPlotThumbnail(service.DataURLPrefix + r.PathValue("file"))
+		if r.URL.Query().Get("thumbnail") != "1" {
+			originals.ServeHTTP(w, r)
+			return
+		}
+		file, err := files.OpenPlotThumbnail(r.URL.Path)
 		if err != nil {
 			switch {
 			case errors.Is(err, fs.ErrNotExist):
