@@ -12,7 +12,6 @@ import (
 
 type TrainingTaskWithResults struct {
 	TrainingTask *models.TrainingTask
-	ImageFiles   []models.TrainingTaskResult
 	OnnxFiles    []models.TrainingTaskResult
 	LogFiles     []models.TrainingTaskResult
 }
@@ -107,20 +106,12 @@ func (s *TrainingTaskService) GetFieldGroups() []NNFieldGroup {
 }
 
 func (s *TrainingTaskService) GetByID(id uint) (*TrainingTaskWithResults, error) {
-	trainingTask, err := s.TrainingTask.GetByID(uint(id))
+	trainingTask, err := s.TrainingTask.GetDetailsByID(id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, errTaskNotFound
 		} else {
 			return nil, InternalError("get training task by id", err)
-		}
-	}
-
-	var imageFiles []models.TrainingTaskResult
-	if trainingTask.Status >= models.Training {
-		imageFiles, err = s.TrainingTaskResult.GetByType(trainingTask.ID, models.Image)
-		if err != nil {
-			return nil, InternalError("get training task image results", err)
 		}
 	}
 
@@ -142,7 +133,6 @@ func (s *TrainingTaskService) GetByID(id uint) (*TrainingTaskWithResults, error)
 
 	return &TrainingTaskWithResults{
 		TrainingTask: trainingTask,
-		ImageFiles:   imageFiles,
 		OnnxFiles:    onnxFiles,
 		LogFiles:     logFiles,
 	}, nil

@@ -201,16 +201,18 @@ func TestQueueService_CreateTrainingTaskResult_Success(t *testing.T) {
 	}
 
 	ut.TTRepo.On("GetByID", taskID).Return(mockTask, nil)
+	ut.FileService.On("OpenPlotThumbnail", mockFileModel.Path).Return(nil, errors.New("preview unavailable"))
 	ut.FileService.On("SaveFile", mock.Anything, mock.Anything).Return(mockFileModel, nil)
 	ut.TTRRepo.On("Create", mock.Anything).Return(nil)
 
 	// Act
-	result, err := queueService.CreateTrainingTaskResult(taskID, nil, nil, fileName, description, fileType)
+	result, err := queueService.CreateTrainingTaskResult(taskID, nil, nil, fileName, description, fileType, " Custom ")
 
 	// Assert
 	assert.NoError(t, err)
 	assert.Equal(t, mockResult.Name, result.Name)
 	assert.Equal(t, mockResult.Description, result.Description)
+	assert.Equal(t, "Custom", *result.Category)
 	ut.TTRepo.AssertCalled(t, "GetByID", taskID)
 	ut.FileService.AssertCalled(t, "SaveFile", mock.Anything, mock.Anything)
 	ut.TTRRepo.AssertCalled(t, "Create", mock.Anything)
@@ -224,7 +226,7 @@ func TestQueueService_CreateTrainingTaskResult_TaskNotFound(t *testing.T) {
 	ut.TTRepo.On("GetByID", taskID).Return(nil, errors.New("training task does not exist"))
 
 	// Act
-	result, err := queueService.CreateTrainingTaskResult(taskID, nil, nil, "test", "desc", "1")
+	result, err := queueService.CreateTrainingTaskResult(taskID, nil, nil, "test", "desc", "1", "")
 
 	// Assert
 	assert.Error(t, err)
@@ -245,7 +247,7 @@ func TestQueueService_CreateTrainingTaskResult_FileSaveError(t *testing.T) {
 	ut.FileService.On("SaveFile", mock.Anything, mock.Anything).Return(nil, errors.New("file save error"))
 
 	// Act
-	result, err := queueService.CreateTrainingTaskResult(taskID, nil, nil, "test", "desc", "1")
+	result, err := queueService.CreateTrainingTaskResult(taskID, nil, nil, "test", "desc", "1", "")
 
 	// Assert
 	assert.Error(t, err)

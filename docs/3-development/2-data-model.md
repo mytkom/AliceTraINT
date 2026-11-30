@@ -58,6 +58,7 @@ erDiagram
     text name
     bigint type
     text description
+    text category "nullable"
     bigint file_id FK
     bigint training_task_id FK
   }
@@ -77,7 +78,7 @@ erDiagram
 
 `training_machines` store only an Argon2 hash of the secret key, so the key is shown once, when the machine is registered. `last_activity_at` is updated on every request the machine makes.
 
-`training_task_results` are the files a training task uploads. `type` is 0 for a log, 1 for an image and 2 for an ONNX model.
+`training_task_results` are the files a training task uploads. `type` is 0 for a log, 1 for an image and 2 for an ONNX model. Image results can carry a machine-supplied text `category`. Existing rows have a null category.
 
 `files` describe a stored file. `name` is the name the training module uploaded it with. `path` is its URL under `/data/`, for example `/data/2026-11-23/upload-kaon-1234567890.onnx`, and maps to the same relative path in the web app's data directory.
 

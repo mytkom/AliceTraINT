@@ -88,24 +88,50 @@ func seedGalleries(db *gorm.DB, dataDir string) error {
 	for _, count := range []int{180, 738} {
 		task := models.TrainingTask{
 			Name: fmt.Sprintf("Fixture gallery %d", count), Status: models.Completed,
-			UserId: 1, TrainingDatasetId: 1,
+			UserId: 1, TrainingDatasetId: 1, Configuration: map[string]any{"epochs": 20},
 		}
 		if err := db.Create(&task).Error; err != nil {
 			return err
 		}
 		results := make([]models.TrainingTaskResult, count)
+		species := []string{"pion", "antipion", "kaon", "antikaon", "proton", "antiproton"}
+		metrics := []string{"_efficiency", "_purity", "_precision_recall", ".png", "_Split.TRAIN"}
+		names := []string{"particles", "all_particles.png", "missing_dets", "unclassified.png", "p_purity_optimized_threshold.png", "TPC_TOF.png"}
+		for _, metric := range metrics {
+			for _, particle := range species {
+				names = append(names, particle+metric)
+			}
+		}
 		for i := range results {
 			name := fmt.Sprintf("plot-%d-%04d.png", count, i+1)
 			if err := os.WriteFile(filepath.Join(dataDir, name), encoded.Bytes(), 0600); err != nil {
 				return err
 			}
 			results[i] = models.TrainingTaskResult{
-				Name: name, Type: models.Image, TrainingTaskId: task.ID,
+				Name: names[i%len(names)], Type: models.Image, TrainingTaskId: task.ID,
 				File: models.File{Name: name, Path: service.DataURLPrefix + name, Size: uint64(encoded.Len())},
 			}
 		}
+		category := "Validation curves"
+		results[4].Category = &category
 		if err := db.CreateInBatches(&results, 100).Error; err != nil {
 			return err
+		}
+		for _, artifact := range []struct {
+			name string
+			kind models.TrainingTaskResultType
+			body string
+		}{
+			{"pdi_plots_out.log", models.Log, "Plot generation complete."},
+			{"pion.onnx", models.Onnx, "Fixture model"},
+		} {
+			if err := os.WriteFile(filepath.Join(dataDir, artifact.name), []byte(artifact.body), 0600); err != nil {
+				return err
+			}
+			item := models.TrainingTaskResult{Name: artifact.name, TrainingTaskId: task.ID, Type: artifact.kind, File: models.File{Name: artifact.name, Path: service.DataURLPrefix + artifact.name}}
+			if err := db.Create(&item).Error; err != nil {
+				return err
+			}
 		}
 	}
 	return nil

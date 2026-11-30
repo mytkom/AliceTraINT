@@ -62,7 +62,7 @@ This example trains models with the default settings on a small dataset: six fil
 
 5. Open the task. The page shows the plots, the six ONNX files and the logs of each step ([Results and CCDB upload](/docs/results-and-ccdb-upload)).
 
-   ![Task page of lhc26e9_task0 with status Completed and the plot gallery](/docs/static/1-user-guide/1-getting-started/task-page.png)
+   ![Completed task with its Results atlas and log sidebar](/docs/static/1-user-guide/4-results-and-ccdb-upload/gallery.png)
 
 The next step of a real run is uploading the models to CCDB, which this example leaves out.
 

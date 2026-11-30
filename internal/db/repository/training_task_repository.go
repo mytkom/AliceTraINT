@@ -14,6 +14,7 @@ import (
 type TrainingTaskRepository interface {
 	Create(trainingTask *models.TrainingTask) error
 	GetByID(id uint) (*models.TrainingTask, error)
+	GetDetailsByID(id uint) (*models.TrainingTask, error)
 	GetAll() ([]models.TrainingTask, error)
 	GetAllUser(userId uint) ([]models.TrainingTask, error)
 	List(query TrainingTaskListQuery) (TrainingTaskPage, error)
@@ -71,6 +72,15 @@ func (r *trainingTaskRepository) GetByID(id uint) (*models.TrainingTask, error) 
 		return nil, err
 	}
 	return &trainingTask, nil
+}
+
+// GetDetailsByID loads dataset metadata for the task page and configuration reuse.
+func (r *trainingTaskRepository) GetDetailsByID(id uint) (*models.TrainingTask, error) {
+	var task models.TrainingTask
+	err := r.db.Joins("User").Preload("TrainingDataset", func(db *gorm.DB) *gorm.DB {
+		return db.Unscoped().Select("id", "name", "deleted_at")
+	}).First(&task, id).Error
+	return &task, err
 }
 
 func (r *trainingTaskRepository) GetFirstQueued() (*models.TrainingTask, error) {
@@ -263,6 +273,15 @@ func (m *MockTrainingTaskRepository) FilterChoices(filter, search string, select
 }
 
 func (m *MockTrainingTaskRepository) GetByID(id uint) (*models.TrainingTask, error) {
+	args := m.Called(id)
+
+	if args.Error(1) != nil {
+		return nil, args.Error(1)
+	}
+
+	return args.Get(0).(*models.TrainingTask), args.Error(1)
+}
+func (m *MockTrainingTaskRepository) GetDetailsByID(id uint) (*models.TrainingTask, error) {
 	args := m.Called(id)
 
 	if args.Error(1) != nil {

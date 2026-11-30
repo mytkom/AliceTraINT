@@ -1,0 +1,42 @@
+package handler
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"net/http"
+
+	"github.com/mytkom/AliceTraINT/internal/service"
+)
+
+func DataFiles(files *service.LocalFileService) http.Handler {
+	originals := http.StripPrefix(service.DataURLPrefix, http.FileServer(http.Dir(files.BasePath)))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("thumbnail") != "1" {
+			originals.ServeHTTP(w, r)
+			return
+		}
+		file, err := files.OpenPlotThumbnail(r.URL.Path)
+		if err != nil {
+			switch {
+			case errors.Is(err, fs.ErrNotExist):
+				http.NotFound(w, r)
+			case errors.Is(err, service.ErrPlotPreview):
+				http.Error(w, "Preview unavailable", http.StatusUnprocessableEntity)
+			default:
+				writeError(w, r, http.StatusInternalServerError, "Cannot open thumbnail", err)
+			}
+			return
+		}
+		defer file.Close()
+		info, err := file.Stat()
+		if err != nil {
+			writeError(w, r, http.StatusInternalServerError, "Cannot read thumbnail", err)
+			return
+		}
+		w.Header().Set("Cache-Control", "private, no-cache")
+		w.Header().Set("ETag", fmt.Sprintf(`"thumb-%x-%x"`, info.Size(), info.ModTime().UnixNano()))
+		w.Header().Set("Content-Type", "image/jpeg")
+		http.ServeContent(w, r, "thumbnail.jpg", info.ModTime(), file)
+	})
+}

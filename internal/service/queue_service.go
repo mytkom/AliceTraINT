@@ -3,8 +3,10 @@ package service
 import (
 	"errors"
 	"fmt"
+	"log"
 	"mime/multipart"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mytkom/AliceTraINT/internal/db/models"
@@ -15,7 +17,7 @@ type IQueueService interface {
 	AuthorizeTrainingMachine(secretID string, tmID uint) (*models.TrainingMachine, error)
 	UpdateTrainingTaskStatus(taskID uint, status models.TrainingTaskStatus) error
 	AssignTaskToMachine(tmID uint) (*models.TrainingTask, error)
-	CreateTrainingTaskResult(ttID uint, file multipart.File, handler *multipart.FileHeader, name, description, fileType string) (*models.TrainingTaskResult, error)
+	CreateTrainingTaskResult(ttID uint, file multipart.File, handler *multipart.FileHeader, name, description, fileType, category string) (*models.TrainingTaskResult, error)
 }
 
 type QueueService struct {
@@ -83,7 +85,7 @@ func (qs *QueueService) AssignTaskToMachine(tmID uint) (*models.TrainingTask, er
 	return tt, nil
 }
 
-func (qs *QueueService) CreateTrainingTaskResult(ttID uint, file multipart.File, handler *multipart.FileHeader, name, description, fileType string) (*models.TrainingTaskResult, error) {
+func (qs *QueueService) CreateTrainingTaskResult(ttID uint, file multipart.File, handler *multipart.FileHeader, name, description, fileType, category string) (*models.TrainingTaskResult, error) {
 	tt, err := qs.TrainingTask.GetByID(ttID)
 	if err != nil {
 		return nil, errors.New("training task does not exist")
@@ -104,6 +106,17 @@ func (qs *QueueService) CreateTrainingTaskResult(ttID uint, file multipart.File,
 		TrainingTaskId: tt.ID,
 	}
 
+	if ttr.Type == models.Image {
+		if category = strings.TrimSpace(category); category != "" {
+			ttr.Category = &category
+		}
+		preview, err := qs.FileService.OpenPlotThumbnail(fileModel.Path)
+		if err != nil {
+			log.Printf("Thumbnail unavailable for %s: %v", fileModel.Path, err)
+		} else {
+			preview.Close()
+		}
+	}
 	err = qs.TrainingTaskResult.Create(ttr)
 	if err != nil {
 		return nil, fmt.Errorf("error during task result creation: %w", err)

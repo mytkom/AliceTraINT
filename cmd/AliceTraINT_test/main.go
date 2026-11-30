@@ -28,12 +28,12 @@ func main() {
 	if len(os.Args) != 3 || (os.Args[2] != "e2e" && os.Args[2] != "baseline" && os.Args[2] != "serve") {
 		log.Fatal("start this fixture server with test/browser/run.sh")
 	}
-	if err := serve(os.Args[1], os.Args[2] == "baseline"); err != nil {
+	if err := serve(os.Args[1]); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func serve(root string, baseline bool) error {
+func serve(root string) error {
 	// Load configuration
 	absRoot, err := filepath.EvalSymlinks(root)
 	if err != nil {
@@ -84,10 +84,8 @@ func serve(root string, baseline bool) error {
 	if err := seedDatasetList(gormDB); err != nil {
 		return err
 	}
-	if baseline {
-		if err := seedGalleries(gormDB, dataDir); err != nil {
-			return err
-		}
+	if err := seedGalleries(gormDB, dataDir); err != nil {
+		return err
 	}
 
 	// Setup and start the HTTP server
@@ -148,7 +146,7 @@ func fixtureRouter(cfg *config.Config, repos *repository.RepositoryContext, auth
 	mux.Handle("GET /test-assets/htmx/", serveDirectory("/test-assets/htmx/", "node_modules/htmx.org/dist"))
 	mux.Handle("GET /test-assets/highlight/", serveDirectory("/test-assets/highlight/", "node_modules/@highlightjs/cdn-assets"))
 	mux.Handle("GET "+service.DataURLPrefix, middleware.Chain(
-		serveDirectory(service.DataURLPrefix, cfg.DataDirPath), middleware.NewAuthMw(authService, false)))
+		handler.DataFiles(files), middleware.NewAuthMw(authService, false)))
 	mux.HandleFunc("GET /login", authService.LoginHandler)
 	mux.HandleFunc("GET /callback", authService.CallbackHandler)
 

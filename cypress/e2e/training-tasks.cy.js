@@ -148,7 +148,7 @@ describe('Training Tasks Management', () => {
             cy.get('.task-status').should('not.have.attr', 'tabindex');
             cy.contains('a', 'LHC24b1b Task 2').click();
         });
-        cy.contains('h2', 'LHC24b1b Task 2').should('be.visible');
+        cy.contains('h1', 'LHC24b1b Task 2').should('be.visible');
         cy.get('.app-nav a[aria-current="location"]').should('have.text', 'Tasks');
     });
 
@@ -282,6 +282,11 @@ describe('Training Tasks Management', () => {
                 .should('have.css', 'background-color', 'rgb(32, 61, 57)');
             cy.document().then(doc => {
                 expect(doc.documentElement.scrollWidth).to.be.at.most(doc.body.clientWidth);
+                const list = doc.querySelector('.task-list').getBoundingClientRect();
+                const brand = doc.querySelector('.app-brand').getBoundingClientRect();
+                const tools = doc.querySelector('.app-tools').getBoundingClientRect();
+                expect(list.left).to.be.closeTo(brand.left, 1);
+                expect(list.right).to.be.closeTo(tools.right, 1);
             });
         });
     }

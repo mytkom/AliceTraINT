@@ -104,7 +104,7 @@ The two HTMX middleware keep full pages and partials apart. HTMX marks every req
 
 The routes that training modules call (`/training-machines/{id}/training-task` and the `/training-tasks/{id}/…` status and result routes) have no middleware of their own. Their handler checks the machine's secret key from the `Secret-Id` header and answers 401 if it does not match.
 
-Static files under `/static/` and `/docs/static/` are served without a login. Stored result files under `/data/` need a login, and a request without one gets 401 instead of a redirect.
+Static files under `/static/` and `/docs/static/` are served without a login. Stored result files under `/data/` require a login and return 401 for unauthenticated requests. Adding `?thumbnail=1` to an image URL requests its JPEG preview through the same route.
 
 ## Login and sessions
 
@@ -119,6 +119,10 @@ The landing page and these docs are public. Every page about training datasets, 
 Directory listings and AOD searches in JAliEn are slow, so the web app keeps their results in memory for `ALICETRAINT_JALIEN_CACHE_MINUTES` minutes (60 by default). The cache holds rendered `explore-directory` responses keyed by URL and AOD file metadata keyed by search path.
 
 The MonALISA run list is fetched on first use and kept in memory until the web app restarts. Both caches are local to the app process.
+
+The Results atlas counts matching images in PostgreSQL and selects up to six per page. The category filter lists the categories stored for images in that task.
+
+Image uploads generate a JPEG up to 256 pixels on its longest edge beside the original in the configured data directory. The sidecar uses the original filename plus `.thumb.jpg`. On the first preview request for an older image, the same method creates a missing sidecar. Each app process serializes thumbnail creation and publishes completed files by atomic rename. Subsequent requests serve the saved JPEG. Browsers revalidate privately using its ETag. If a source exceeds 16 megapixels or cannot be decoded, the original upload remains available.
 
 ### How training dataset drafts work
 
