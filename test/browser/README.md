@@ -61,8 +61,8 @@ snapshot kept in the draft. AOD payloads come from Resource Timing and
 exclude HTTP headers. The report includes the number of elements in the
 document and records each action's requests, each gallery's image responses,
 and image elements. The AOD first-frame proxy is two animation frames
-after the updated rows enter the DOM. For the gallery it is two frames after the first carousel image
-decodes. A file selection and a click on the next gallery image use the
+after the updated rows enter the DOM. For the atlas it is two frames after the first thumbnail
+decodes. A file selection and a click on the next full-size image use the
 same frame proxy. Gallery page load completion is recorded separately.
 
 These timings are informational. Unmeasured cases include live CERN
@@ -95,7 +95,19 @@ three repetitions. Times are median frame proxies.
 | Find 13,355 files | 13,355 / 0 | 133,664 | 1 | 13.10 MB | 4.87 s | — | 443 ms |
 | Select a 6,000-file subset | 7,355 / 6,000 | 133,664 | 2 | 5.87 + 13.10 MB | 7.52 s | 2.48 s | 309 ms |
 
-#### Gallery baseline
+#### Results atlas
+
+Three cold Chrome repetitions per fixture. Each page requested 12 thumbnails, with
+zero original requests before opening the viewer. Opening a card and advancing once
+requested two originals and used one full-size image element. The runner gates fewer
+than 45,000 HTML bytes, 220,000 thumbnail bytes and 450 document elements.
+
+| Plots | Document elements | Cards | Thumbnail requests | Thumbnail bytes | HTML bytes | First thumbnail frame | Next full-size frame |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 180 | 211 | 12 | 12 | 184,272 | 14,656 | 123 ms | 23 ms |
+| 738 | 211 | 12 | 12 | 184,272 | 14,684 | 115 ms | 28 ms |
+
+#### Gallery before the atlas
 
 | Plots | Document elements | Image elements | Image requests | Image bodies | HTML body | First plot frame | Page load | Next plot |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

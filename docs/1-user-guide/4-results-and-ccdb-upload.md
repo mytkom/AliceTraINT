@@ -6,9 +6,11 @@ Open **Tasks** and click a task's name. Results appear step by step while the ta
 
 ## Plots
 
-**Image Results Gallery** shows every image the training module uploaded. Click a name in the list to show the plot, or use the arrows to move through them.
+The **Results atlas** shows 12 plots per page. Enter part of a plot name or choose a category, then click **Apply**. Search ignores case. Use **Previous** and **Next** to page through the matches. Older uploads keep their original names. Unrecognized names appear under **Other**.
 
-![Image Results Gallery showing the purity of protons against momentum](/docs/static/1-user-guide/4-results-and-ccdb-upload/gallery.png)
+Click a thumbnail to load the full-size plot. **Previous plot**, **Next plot** and the arrow keys move within the current page. **Open original** opens the file in a new tab. Close the viewer with **Close** or Escape.
+
+![Results atlas with plot thumbnails, category filter and log sidebar](/docs/static/1-user-guide/4-results-and-ccdb-upload/gallery.png)
 
 For each particle, the gallery has:
 
@@ -17,13 +19,11 @@ For each particle, the gallery has:
 - the distributions of the input variables, as histograms, box plots, density plots and 2D plots;
 - the share of each particle species and of tracks with missing detectors.
 
-The plots of every particle have the same file names, so the title inside a plot, such as "Purity vs p (proton)", says which particle it belongs to.
+Some uploads use the same file names for different particles, so the title inside a plot, such as "Purity vs p (proton)", says which particle it belongs to.
 
 ## ONNX files
 
 **ONNX Files** lists one model per particle, six in total. Click **Download** to save a model.
-
-![ONNX Files with six models and Upload to CCDB, and Log Files with two logs for each step](/docs/static/1-user-guide/4-results-and-ccdb-upload/onnx-and-logs.png)
 
 | File | Particle | Name in CCDB |
 |---|---|---|
@@ -38,7 +38,7 @@ The number in the CCDB name is the particle's PDG code, with a leading `0` for t
 
 ## Logs
 
-**Log Files** has two logs, standard output and standard error, for each step the training module runs. Click **Show** to open a log in the browser or **Download** to save it.
+The **Log Files** sidebar sits beside the plots on desktop and above them on narrow screens. It has two logs, standard output and standard error, for each step the training module runs. Click **Show** to open a log in the browser or **Download** to save it.
 
 | Log | Step |
 |---|---|

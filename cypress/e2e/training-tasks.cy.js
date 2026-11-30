@@ -148,7 +148,7 @@ describe('Training Tasks Management', () => {
             cy.get('.task-status').should('not.have.attr', 'tabindex');
             cy.contains('a', 'LHC24b1b Task 2').click();
         });
-        cy.contains('h2', 'LHC24b1b Task 2').should('be.visible');
+        cy.contains('h1', 'LHC24b1b Task 2').should('be.visible');
         cy.get('.app-nav a[aria-current="location"]').should('have.text', 'Tasks');
     });
 

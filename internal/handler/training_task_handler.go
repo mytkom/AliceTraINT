@@ -300,7 +300,9 @@ func (h *TrainingTaskHandler) Show(w http.ResponseWriter, r *http.Request) {
 	type TemplateData struct {
 		Title            string
 		TrainingTask     models.TrainingTask
-		ImageFiles       []models.TrainingTaskResult
+		Plots            repository.PlotPage
+		Search, Category string
+		Pager            datasetPager
 		OnnxFiles        []models.TrainingTaskResult
 		LogFiles         []models.TrainingTaskResult
 		HasConfiguration bool
@@ -320,11 +322,26 @@ func (h *TrainingTaskHandler) Show(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	params := r.URL.Query()
+	page := datasetPageNumber(params.Get("page"), repository.PlotPageSize)
+	search, category := strings.TrimSpace(params.Get("q")), params.Get("category")
+	var plots repository.PlotPage
+	if tt.TrainingTask.Status >= models.Training {
+		plots, err = h.TrainingTaskResult.Plots(uint(id), search, category, page)
+		if err != nil {
+			writeError(w, r, http.StatusInternalServerError, "could not load plot results", err)
+			return
+		}
+	}
+
 	user, _ := middleware.GetLoggedUser(r)
 	err = h.ExecuteTemplate(w, "training-tasks_show", TemplateData{
 		Title:            "Training Tasks",
 		TrainingTask:     *tt.TrainingTask,
-		ImageFiles:       tt.ImageFiles,
+		Plots:            plots,
+		Search:           search,
+		Category:         category,
+		Pager:            datasetPageLinks(r.URL.Path, params, plots.Page, len(plots.Items) > 0, plots.Last < plots.Total, "Plot pages"),
 		OnnxFiles:        tt.OnnxFiles,
 		LogFiles:         tt.LogFiles,
 		HasConfiguration: utils.HasConfiguration(tt.TrainingTask.Configuration),
@@ -431,6 +448,8 @@ func InitTrainingTaskRoutes(mux *http.ServeMux, env *environment.Env, ccdbServic
 	authMw := middleware.NewAuthMw(env.IAuthService, true)
 	validateHtmxMw := middleware.NewValidateHTMXMw()
 	blockHtmxMw := middleware.NewBlockHTMXMw()
+
+	mux.Handle("GET /plot-thumbnails/{file...}", middleware.Chain(PlotThumbnail(env.DataDirPath), middleware.NewAuthMw(env.IAuthService, false)))
 
 	mux.Handle(fmt.Sprintf("GET /%s", prefix), middleware.Chain(
 		http.HandlerFunc(tjh.Index),

@@ -1,0 +1,35 @@
+{{ define "training-tasks_atlas" }}
+<section class="atlas-panel" id="plots" aria-labelledby="atlas-title">
+    <h2 id="atlas-title">Results atlas</h2>
+    <form class="atlas-filters" method="get" action="/training-tasks/{{ .TrainingTask.ID }}#plots">
+        <label>Search plots<input type="search" name="q" value="{{ .Search }}"></label>
+        <label>Category<select name="category">
+            <option value="">All categories</option>
+            {{ range .Plots.Categories }}<option{{ if eq . $.Category }} selected{{ end }}>{{ . }}</option>{{ end }}
+        </select></label>
+        <button type="submit">Apply</button>
+    </form>
+    {{ if .Plots.Items }}
+    <p role="status">{{ .Plots.First }}–{{ .Plots.Last }} of {{ .Plots.Total }} plots</p>
+    <div class="atlas-grid">
+        {{ range .Plots.Items }}
+        <a class="plot-card" href="{{ .Path }}">
+            <img src="{{ .Thumbnail }}" alt="" width="320" height="240" loading="lazy">
+            <strong>{{ .Name }}</strong><span>{{ .Category }}</span>
+        </a>
+        {{ end }}
+    </div>
+    {{ template "training-datasets_pager" .Pager }}
+    {{ else if or .Search .Category }}
+    <p role="status">No plots match these filters. <a href="/training-tasks/{{ .TrainingTask.ID }}#plots">Clear filters</a></p>
+    {{ else }}<p>No plots uploaded yet.</p>{{ end }}
+</section>
+<dialog class="plot-viewer" aria-labelledby="plot-title">
+    <header><h2 id="plot-title"></h2><button type="button" autofocus>Close</button></header>
+    <img alt="">
+    <footer><button type="button" data-step="-1">Previous plot</button>
+        <a target="_blank" rel="noopener">Open original</a>
+        <button type="button" data-step="1">Next plot</button></footer>
+</dialog>
+<script src="/static/js/plot-viewer.js" defer></script>
+{{ end }}

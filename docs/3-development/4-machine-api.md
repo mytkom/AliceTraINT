@@ -132,6 +132,6 @@ curl -X POST -H "Secret-Id: <secret key>" \
 | Result type | Number | Shown on the task page |
 |---|---|---|
 | Log | 0 | Under **Log Files** |
-| Image | 1 | In **Image Results Gallery** |
+| Image | 1 | In **Results atlas** |
 | ONNX model | 2 | Under **ONNX Files** |
 | CSV metrics | 3 | Not shown; the training module uploads them, and the web app stores them |

@@ -195,10 +195,10 @@ function datasetInBrowser() {
   };
 }
 
-// Each navigation starts counting before the parser requests eager gallery images.
+// Observe the first thumbnail before the parser has finished building the grid.
 const galleryObserver = `performance.setResourceTimingBufferSize(2000);
 new MutationObserver((_, observer) => {
-  const image = document.querySelector('#carousel .carousel-image:not(.hidden) img');
+  const image = document.querySelector('.plot-card img');
   if (!image) return;
   observer.disconnect();
   image.decode().then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -218,16 +218,27 @@ async function galleryInBrowser() {
     });
   }
   const nav = performance.getEntriesByType('navigation')[0];
-  const plots = performance.getEntriesByType('resource').filter(entry => new URL(entry.name).pathname.startsWith('/data/'));
+  const responses = prefix => performance.getEntriesByType('resource')
+    .filter(entry => new URL(entry.name).pathname.startsWith(prefix));
+  const cards = [...document.querySelectorAll('.plot-card')];
+  await Promise.all(cards.map(card => card.querySelector('img').decode()));
+  const thumbnails = responses('/plot-thumbnails/');
+  const originalsBeforeOpen = responses('/data/').length;
+  const image = document.querySelector('.plot-viewer img');
+  cards[0].click();
+  await image.decode();
   const start = performance.now();
-  document.querySelector('button[onclick="nextImage()"]').click();
-  await document.querySelector('#carousel .carousel-image:not(.hidden) img').decode();
+  document.querySelector('[data-step="1"]').click();
+  await image.decode();
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const nextPlotFrameMs = performance.now() - start;
   return {
-    plotResponses: plots.length,
-    plotBodyBytes: plots.reduce((total, entry) => total + entry.encodedBodySize, 0),
-    plotElements: document.querySelectorAll('img[src^="/data/"]').length,
+    plotResponses: thumbnails.length,
+    plotBodyBytes: thumbnails.reduce((total, entry) => total + entry.encodedBodySize, 0),
+    originalsBeforeOpen,
+    originalsAfterNext: responses('/data/').length,
+    fullSizeElements: document.querySelectorAll('.plot-viewer img[src]').length,
+    plotElements: cards.length,
     documentElements: document.querySelectorAll('*').length,
     pageBodyBytes: nav.encodedBodySize,
     firstPlotFrameMs: window.firstPlotFrameMs,
@@ -331,7 +342,10 @@ try {
       if (!path) throw new Error(`Gallery fixture ${plots} missing from task list`);
       await navigate(path);
       const metrics = await evaluate(`(${galleryInBrowser})()`);
-      if (!metrics.plotResponses || !metrics.plotBodyBytes) {
+      if (metrics.plotResponses !== 12 || metrics.plotElements !== 12 ||
+          metrics.originalsBeforeOpen !== 0 || metrics.originalsAfterNext !== 2 || metrics.fullSizeElements !== 1 ||
+          metrics.plotBodyBytes <= 0 || metrics.plotBodyBytes >= 220000 ||
+          metrics.pageBodyBytes <= 0 || metrics.pageBodyBytes >= 45000 || metrics.documentElements >= 450) {
         throw new Error(`Unexpected gallery fixture: ${JSON.stringify(metrics)}`);
       }
       samples.push({ rep, plots, ...metrics });

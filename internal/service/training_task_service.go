@@ -12,7 +12,6 @@ import (
 
 type TrainingTaskWithResults struct {
 	TrainingTask *models.TrainingTask
-	ImageFiles   []models.TrainingTaskResult
 	OnnxFiles    []models.TrainingTaskResult
 	LogFiles     []models.TrainingTaskResult
 }
@@ -116,14 +115,6 @@ func (s *TrainingTaskService) GetByID(id uint) (*TrainingTaskWithResults, error)
 		}
 	}
 
-	var imageFiles []models.TrainingTaskResult
-	if trainingTask.Status >= models.Training {
-		imageFiles, err = s.TrainingTaskResult.GetByType(trainingTask.ID, models.Image)
-		if err != nil {
-			return nil, InternalError("get training task image results", err)
-		}
-	}
-
 	var onnxFiles []models.TrainingTaskResult
 	if trainingTask.Status >= models.Benchmarking {
 		onnxFiles, err = s.TrainingTaskResult.GetByType(trainingTask.ID, models.Onnx)
@@ -142,7 +133,6 @@ func (s *TrainingTaskService) GetByID(id uint) (*TrainingTaskWithResults, error)
 
 	return &TrainingTaskWithResults{
 		TrainingTask: trainingTask,
-		ImageFiles:   imageFiles,
 		OnnxFiles:    onnxFiles,
 		LogFiles:     logFiles,
 	}, nil
