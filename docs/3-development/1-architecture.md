@@ -116,9 +116,28 @@ The landing page and these docs are public. Every page about training datasets, 
 
 ## Caching
 
-Directory listings and AOD searches in JAliEn are slow, so the web app keeps their results in memory for `ALICETRAINT_JALIEN_CACHE_MINUTES` minutes (60 by default). The cache holds rendered `explore-directory` responses keyed by URL and AOD search results keyed by path. The creation page uses authenticated requests under `/training-datasets/drafts`. It can create a draft with an initial search or subset, independently read both file pages, replace the search or selection, and patch the selection. The creation page URL holds the draft ID. The dataset index can list the signed-in user's drafts by last edited time. The list does not extend draft retention. Drafts live in the app process and expire after `ALICETRAINT_DATASET_DRAFT_TTL` of inactivity (one hour by default).
+Directory listings and AOD searches in JAliEn are slow, so the web app keeps their results in memory for `ALICETRAINT_JALIEN_CACHE_MINUTES` minutes (60 by default). The cache holds rendered `explore-directory` responses keyed by URL and AOD file metadata keyed by search path.
 
-The MonALISA run list is fetched on first use and kept in memory until the web app restarts. Neither cache is shared, which is fine because production runs one instance of the web app.
+The MonALISA run list is fetched on first use and kept in memory until the web app restarts. Both caches are local to the app process.
+
+### How training dataset drafts work
+
+A dataset draft holds the current search path, its sorted AOD metadata, and the full selection keyed by file path. The app stores this state in memory and associates it with the authenticated user's ID. The creation page puts the opaque draft ID in `/training-datasets/new?draft=<id>` so a reload can restore the selection. **Resume draft** on the dataset index lists the signed-in user's active drafts in groups of 25, newest edit first, using the stored UTC timestamp as the label.
+
+| Draft request | Effect |
+| --- | --- |
+| `POST /training-datasets/drafts` | Creates a draft. The initial search or subset can be included in the same request. |
+| `GET /training-datasets/drafts/{id}` | Returns up to 50 files per pane and the counts and sizes across all pages. |
+| `PUT /training-datasets/drafts/{id}/search` | Replaces the search snapshot and preserves files selected from earlier directories. |
+| `PUT /training-datasets/drafts/{id}/selection` | Replaces the selection with the requested subset and returns the available files for that path. |
+| `PATCH /training-datasets/drafts/{id}/selection` | Adds or removes a file by path. |
+| `GET /training-datasets/drafts` | Lists the authenticated user's active draft IDs and last-edited timestamps. |
+
+A search or subset request reads the JAliEn metadata cache and calls JAliEn on a cache miss. Subset selection runs in Go using that result. Paging, resuming, and adding or removing files use the draft's stored metadata. Drafts hold their search snapshots independently of the JAliEn cache's expiry.
+
+On submission, `POST /training-datasets` receives the dataset name and draft ID, reads the entire selection, and uses MonALISA and CCDB to resolve run metadata before writing the dataset to PostgreSQL. A successful save removes the draft. The name lives in the creation form until submission.
+
+The draft store removes inactive drafts after `ALICETRAINT_DATASET_DRAFT_TTL` (one hour by default). Opening or editing a draft extends its lifetime. Listing drafts leaves their expiration and last-edited times alone. Drafts are process-local, so an app restart clears them. Multiple app instances would need request affinity or shared draft storage.
 
 ## Further reading
 

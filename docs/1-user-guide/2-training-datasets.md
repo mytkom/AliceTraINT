@@ -26,9 +26,17 @@ Click a row marked **+** under **Available files** to select it. To remove a fil
 
 ![New dataset page showing page 2 of available and selected files](/docs/static/1-user-guide/2-training-datasets/files-selected.png)
 
+## Resuming a draft
+
+Reopen the creation-page URL or choose **Resume draft** next to **Create Training Dataset** on the Datasets page. Drafts are labeled with their last edited time in UTC.
+
+![The open Resume draft menu beside Create Training Dataset](/docs/static/1-user-guide/2-training-datasets/resume-draft.png)
+
+A draft expires after the configured inactivity period (one hour by default) or if the app restarts.
+
 ## Naming and submitting
 
-Enter a name in **Training dataset name** and click **Submit**. This saves every selected file across all pages. To return to a selection, reopen its creation-page URL or use **Resume draft** next to **Create Training Dataset**. Drafts are labeled with their last edited time in UTC. Enter the dataset name again if you left the page before submitting. A draft expires after the configured inactivity period (one hour by default) or if the app restarts. Dataset names are unique across all users, so choose a descriptive one such as `LHC24d1-526641`.
+Enter a name in **Training dataset name** and click **Submit**. This saves every selected file across all pages. Enter the name again if you left the page before submitting. Dataset names are unique across all users, so choose a descriptive one such as `LHC24d1-526641`.
 
 Submission takes a moment, because AliceTraINT looks up the production's runs to work out the validity period of models uploaded to CCDB later. The new dataset then appears in the list and can be used in a [training task](/docs/training-tasks).
 

@@ -1199,6 +1199,8 @@ html:has(> .app-shell) {
 .dataset-file-list {
     height: clamp(12rem, 39vh, 24rem);
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--muted) var(--panel);
     margin-top: auto;
 }
 
