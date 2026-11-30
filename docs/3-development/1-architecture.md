@@ -137,7 +137,9 @@ A search or subset request reads the JAliEn metadata cache and calls JAliEn on a
 
 On submission, `POST /training-datasets` receives the dataset name and draft ID, reads the entire selection, and uses MonALISA and CCDB to resolve run metadata before writing the dataset to PostgreSQL. A successful save removes the draft. The name lives in the creation form until submission.
 
-The draft store removes inactive drafts after `ALICETRAINT_DATASET_DRAFT_TTL` (one hour by default). Opening or editing a draft extends its lifetime. Listing drafts leaves their expiration and last-edited times alone. Drafts are process-local, so an app restart clears them. Multiple app instances would need request affinity or shared draft storage.
+The draft store removes inactive drafts after `ALICETRAINT_DATASET_DRAFT_TTL` (one hour by default). Opening or editing a draft extends its lifetime. Listing drafts leaves their expiration and last-edited times alone. Drafts are process-local, so an app restart clears them.
+
+To serve drafts across replicas, put the draft record in a shared store such as Redis, keyed by draft ID. Store the owner ID, search snapshot, selection, and last-edited timestamp together. Apply edits and renew the inactivity TTL atomically so concurrent requests preserve each other's changes. A per-user index can supply the resume list in last-edited order and skip expired drafts. Share the session store as well so each replica can authenticate the user and check draft ownership. JAliEn caches can stay local to each replica because the draft carries its own search snapshot.
 
 ## Further reading
 
