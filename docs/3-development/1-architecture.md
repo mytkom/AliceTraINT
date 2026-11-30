@@ -85,22 +85,22 @@ Every request passes through `LogMw` and `RecoverMw`, which log the request and 
 ```mermaid
 flowchart TD
   accTitle: Request middleware
-  accDescr: A request passes LogMw and RecoverMw, then the router. Routes for training datasets, tasks and machines pass AuthMw, then BlockHTMXMw for full pages or ValidateHTMXMw for partials, and CacheMw on two JAliEn routes, before the handler. The landing page and the docs pass only BlockHTMXMw. Queue routes go straight to the handler. The handler calls a service, which uses a repository to reach the database.
+  accDescr: A request passes LogMw and RecoverMw, then the router. Routes for training datasets, tasks and machines pass AuthMw, then BlockHTMXMw for full pages or ValidateHTMXMw for partials, and CacheMw on the directory listing route, before the handler. The landing page and the docs pass only BlockHTMXMw. Queue routes go straight to the handler. The handler calls a service, which uses a repository to reach the database.
 
   request([Request]) --> log[LogMw] --> recover[RecoverMw] --> router[Router]
   router -->|"/ and /docs"| block[BlockHTMXMw]
   router -->|datasets, tasks, machines| auth[AuthMw]
   router -->|queue routes| handler
   auth -->|full-page routes| block
-  auth -->|partial routes| validate[ValidateHTMXMw]
-  validate -->|explore-directory, find-aods| cachemw[CacheMw]
+  auth -->|partial and file browser routes| validate[ValidateHTMXMw]
+  validate -->|explore-directory| cachemw[CacheMw]
   block & validate & cachemw --> handler[Handler]
   handler --> service[Service] --> repository[Repository] --> db[(Database)]
 ```
 
 `AuthMw` checks the session and puts the logged-in user into the request context. Without a login, it redirects to the landing page.
 
-The two HTMX middleware keep full pages and partials apart. HTMX marks every request it sends with the [request header](https://htmx.org/reference/#request_headers) `HX-Request: true`. A full page, such as `/training-tasks`, includes the header, the navigation and the footer, so loading one through HTMX would nest a second page inside the first. A partial, such as `/training-tasks/list`, is an HTML fragment meant to replace part of a page, so opening it directly in the browser shows an unstyled piece of a page. `BlockHTMXMw` therefore rejects HTMX requests on full pages, and `ValidateHTMXMw` accepts only HTMX requests on partials. Both answer a request of the wrong kind with status 422.
+The two HTMX middleware keep full pages and partials apart. HTMX marks every request it sends with the [request header](https://htmx.org/reference/#request_headers) `HX-Request: true`. A full page, such as `/training-tasks`, includes the header, the navigation and the footer, so loading one through HTMX would nest a second page inside the first. A partial, such as `/training-tasks/list`, is an HTML fragment meant to replace part of a page, so opening it directly in the browser shows an unstyled piece of a page. `BlockHTMXMw` therefore rejects HTMX requests on full pages, and `ValidateHTMXMw` accepts only HTMX requests on partials. Both answer a request of the wrong kind with status 422. The dataset file browser sends the same header on its JSON requests.
 
 The routes that training modules call (`/training-machines/{id}/training-task` and the `/training-tasks/{id}/…` status and result routes) have no middleware of their own. Their handler checks the machine's secret key from the `Secret-Id` header and answers 401 if it does not match.
 
@@ -116,7 +116,7 @@ The landing page and these docs are public. Every page about training datasets, 
 
 ## Caching
 
-Directory listings and AOD searches in JAliEn are slow, so the web app keeps their results in memory for `ALICETRAINT_JALIEN_CACHE_MINUTES` minutes (60 by default). The cache holds the rendered responses of `explore-directory` and `find-aods`, keyed by URL, and the AOD file lists used when selecting files across runs.
+Directory listings and AOD searches in JAliEn are slow, so the web app keeps their results in memory for `ALICETRAINT_JALIEN_CACHE_MINUTES` minutes (60 by default). The cache holds rendered `explore-directory` responses keyed by URL and AOD search results keyed by path. The creation page uses authenticated requests to page through a per-tab draft containing the current search and selection. Drafts expire after an hour of inactivity and are stored in the app process.
 
 The MonALISA run list is fetched on first use and kept in memory until the web app restarts. Neither cache is shared, which is fine because production runs one instance of the web app.
 

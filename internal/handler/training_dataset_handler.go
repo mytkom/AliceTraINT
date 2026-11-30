@@ -21,12 +21,14 @@ import (
 type TrainingDatasetHandler struct {
 	*environment.Env
 	Service service.ITrainingDatasetService
+	browser *datasetBrowserDrafts
 }
 
 func NewTrainingDatasetHandler(env *environment.Env, service service.ITrainingDatasetService) *TrainingDatasetHandler {
 	return &TrainingDatasetHandler{
 		Env:     env,
 		Service: service,
+		browser: &datasetBrowserDrafts{items: make(map[string]*datasetBrowserDraft)},
 	}
 }
 
@@ -226,8 +228,11 @@ func (h *TrainingDatasetHandler) New(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *TrainingDatasetHandler) Create(w http.ResponseWriter, r *http.Request) {
-	var trainingDataset models.TrainingDataset
-	err := json.NewDecoder(r.Body).Decode(&trainingDataset)
+	var payload struct {
+		models.TrainingDataset
+		Draft string
+	}
+	err := json.NewDecoder(r.Body).Decode(&payload)
 	if err != nil {
 		writeError(w, r, http.StatusBadRequest, "invalid request payload", err)
 		return
@@ -238,6 +243,17 @@ func (h *TrainingDatasetHandler) Create(w http.ResponseWriter, r *http.Request) 
 		writeError(w, r, http.StatusUnauthorized, errMsgUserUnauthorized, nil)
 		return
 	}
+	trainingDataset := payload.TrainingDataset
+	if payload.Draft != "" {
+		draft := h.browser.get(payload.Draft, user.ID)
+		if draft == nil {
+			writeError(w, r, http.StatusConflict, datasetBrowserExpired, nil)
+			return
+		}
+		draft.mu.Lock()
+		trainingDataset.AODFiles = draft.selectedFiles()
+		draft.mu.Unlock()
+	}
 	trainingDataset.UserId = user.ID
 
 	err = h.Service.Create(&trainingDataset)
@@ -246,6 +262,7 @@ func (h *TrainingDatasetHandler) Create(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	h.browser.remove(payload.Draft, user.ID)
 	utils.HTMXRedirect(w, "/training-datasets")
 	w.WriteHeader(http.StatusCreated)
 }
@@ -302,34 +319,25 @@ func (h *TrainingDatasetHandler) ExploreDirectory(w http.ResponseWriter, r *http
 }
 
 func (h *TrainingDatasetHandler) FindAods(w http.ResponseWriter, r *http.Request) {
-	type TemplateData struct {
-		AODFiles []jalien.AODFile
+	params, ok := h.datasetBrowserRequest(w, r)
+	if !ok {
+		return
 	}
-
-	path := r.URL.Query().Get("path")
-	aods, err := h.Service.FindAods(path)
+	aods, err := h.Service.FindAods(params.path)
 	if err != nil {
 		handleServiceError(w, r, err)
 		return
 	}
-
-	err = h.ExecuteTemplate(w, "training-datasets_file-list", TemplateData{
-		AODFiles: aods,
-	})
-	if err != nil {
-		writeError(w, r, http.StatusInternalServerError, "unexpected internal server error", err)
-		return
-	}
+	params.replaceSearch(w, h.browser, aods, nil)
 }
 
 func (h *TrainingDatasetHandler) SelectRandomAods(w http.ResponseWriter, r *http.Request) {
-	type TemplateData struct {
-		AODFiles []jalien.AODFile
+	params, ok := h.datasetBrowserRequest(w, r)
+	if !ok {
+		return
 	}
 
-	path := r.URL.Query().Get("path")
-
-	runCountStr := r.URL.Query().Get("runCount")
+	runCountStr := r.Form.Get("runCount")
 	if runCountStr == "" {
 		runCountStr = "10"
 	}
@@ -339,7 +347,7 @@ func (h *TrainingDatasetHandler) SelectRandomAods(w http.ResponseWriter, r *http
 		return
 	}
 
-	filesPerRunStr := r.URL.Query().Get("filesPerRun")
+	filesPerRunStr := r.Form.Get("filesPerRun")
 	if filesPerRunStr == "" {
 		filesPerRunStr = "5"
 	}
@@ -349,7 +357,7 @@ func (h *TrainingDatasetHandler) SelectRandomAods(w http.ResponseWriter, r *http
 		return
 	}
 
-	minSizeMBStr := r.URL.Query().Get("minFileSizeMB")
+	minSizeMBStr := r.Form.Get("minFileSizeMB")
 	if minSizeMBStr == "" {
 		minSizeMBStr = "2048"
 	}
@@ -360,28 +368,19 @@ func (h *TrainingDatasetHandler) SelectRandomAods(w http.ResponseWriter, r *http
 	}
 	minSizeBytes := uint64(minSizeMB * 1024 * 1024)
 
-	aods, err := h.Service.SelectRandomAODSubset(path, runCount, filesPerRun, minSizeBytes)
+	aods, selected, err := h.Service.SelectRandomAODSubset(params.path, runCount, filesPerRun, minSizeBytes)
 	if err != nil {
 		handleServiceError(w, r, err)
 		return
 	}
 
-	err = h.ExecuteTemplate(w, "training-datasets_selected-files", TemplateData{
-		AODFiles: aods,
-	})
-	if err != nil {
-		writeError(w, r, http.StatusInternalServerError, "unexpected internal server error", err)
-		return
-	}
+	params.replaceSearch(w, h.browser, aods, selected)
 }
 
 func InitTrainingDatasetRoutes(mux *http.ServeMux, env *environment.Env, jalien service.IJAliEnService, ccdbService service.ICCDBService, monalisaService service.IMonalisaService, routeCache *utils.Cache) {
 	prefix := "training-datasets"
 
-	tjh := &TrainingDatasetHandler{
-		Env:     env,
-		Service: service.NewTrainingDatasetService(env.RepositoryContext, jalien, ccdbService, monalisaService),
-	}
+	tjh := NewTrainingDatasetHandler(env, service.NewTrainingDatasetService(env.RepositoryContext, jalien, ccdbService, monalisaService))
 
 	cache := routeCache
 	if cache == nil {
@@ -441,15 +440,20 @@ func InitTrainingDatasetRoutes(mux *http.ServeMux, env *environment.Env, jalien 
 		authMw,
 	))
 
-	mux.Handle(fmt.Sprintf("GET /%s/find-aods", prefix), middleware.Chain(
+	mux.Handle(fmt.Sprintf("POST /%s/find-aods", prefix), middleware.Chain(
 		http.HandlerFunc(tjh.FindAods),
-		cacheMw,
 		validateHtmxMw,
 		authMw,
 	))
 
-	mux.Handle(fmt.Sprintf("GET /%s/select-random-aods", prefix), middleware.Chain(
+	mux.Handle(fmt.Sprintf("POST /%s/select-random-aods", prefix), middleware.Chain(
 		http.HandlerFunc(tjh.SelectRandomAods),
+		validateHtmxMw,
+		authMw,
+	))
+
+	mux.Handle(fmt.Sprintf("POST /%s/file-browser", prefix), middleware.Chain(
+		http.HandlerFunc(tjh.UpdateFileBrowser),
 		validateHtmxMw,
 		authMw,
 	))

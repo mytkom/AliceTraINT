@@ -16,19 +16,19 @@ Use **Choose random subset** on the right when the dataset should cover several 
 | Files per run | 5 | Number of files from each run; runs with fewer files are skipped |
 | Min file size [MB] | 2048 | Smaller files are ignored; lower this value for productions with small files |
 
-Runs and files are chosen at even intervals, so the same settings always give the same selection. You can add or remove files by hand afterwards.
+Runs and files are chosen at even intervals, so the same settings always give the same selection. Confirm the replacement if you already selected files. You can add or remove files by hand afterwards.
 
 ## Choosing individual files
 
-Click **Find AO2Ds** to list every AOD file below the open directory, with its period, run number, file number and size.
+Click **Find AO2Ds** to search below the open directory. You can also enter a path and click **Search**. Each row shows the period, run number, file number and size.
 
-Click a file to select it. To remove a file, click it under **Selected files**. The selection is kept when you search another directory, so one dataset can combine several productions.
+Click a file to select it. To remove a file, click it under **Selected files**. Selected files are hidden from the available list. Both lists show up to 50 files per page. Use **Previous** and **Next** to browse them. The counts and sizes cover all pages. Your selection is kept when you search another directory, so one dataset can combine several productions.
 
-![New dataset page with four files of run 526641 of LHC24d1 selected](/docs/static/1-user-guide/2-training-datasets/files-selected.png)
+![New dataset page showing page 2 of available and selected files](/docs/static/1-user-guide/2-training-datasets/files-selected.png)
 
 ## Naming and submitting
 
-Enter a name in **Training dataset name** and click **Submit**. Dataset names are unique across all users, so choose a descriptive one such as `LHC24d1-526641`.
+Enter a name in **Training dataset name** and click **Submit**. This saves every selected file across all pages. Keep the creation page open until you submit. A selection expires after one hour of inactivity or if the app restarts. Dataset names are unique across all users, so choose a descriptive one such as `LHC24d1-526641`.
 
 Submission takes a moment, because AliceTraINT looks up the production's runs to work out the validity period of models uploaded to CCDB later. The new dataset then appears in the list and can be used in a [training task](/docs/training-tasks).
 

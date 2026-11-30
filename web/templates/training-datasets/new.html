@@ -19,17 +19,11 @@
             <h2 class="text-2xl font-bold tracking-tight">Choose random subset</h2>
             <form id="random-subset-form"
                   class="flex flex-col gap-3"
-                  hx-get="select-random-aods"
-                  hx-target="#selected-files"
-                  hx-target-error="#errors"
-                  hx-swap="innerHTML"
-                  hx-ext="response-targets"
-                  hx-indicator="#file-list-overlay"
-                  hx-vals="js:{path: resolvePathForRequest(true)}">
+                  action="select-random-aods" method="post">
                 <div class="flex items-center gap-3">
                     <label for="path-random">Path:</label>
-                    <input class="bg-white border-sky-900 text-gray-800 rounded-lg flex-grow text-sm py-1 px-2"
-                        placeholder="ex. /alice/sim/2024/LHC24f3/0/523397" type="text" id="path-random" required>
+                    <input class="bg-white border-sky-900 text-gray-800 rounded-lg flex-grow min-w-0 text-sm py-1 px-2"
+                        placeholder="ex. /alice/sim/2024/LHC24f3/0/523397" type="text" id="path-random" name="path" required>
                 </div>
                 <div class="grid grid-cols-3 gap-3 items-end">
                     <div class="flex flex-col w-full">
@@ -61,7 +55,7 @@
                     </div>
                 </div>
                 <button class="self-end bg-sky-900 hover:bg-sky-800 text-gray-50 rounded-lg font-bold py-1 px-2 whitespace-nowrap shrink-0"
-                    type="submit" onclick="resolvePathForRequest(true)">Select Random Subset</button>
+                    type="submit">Select Random Subset</button>
             </form>
             <div class="flex justify-end items-center gap-2">
                 <span>or</span>
@@ -73,13 +67,13 @@
 
         <div id="find-panel" class="hidden flex flex-col max-h-96 min-h-96">
             <form id="find-aods-form"
-                class="flex content-stretch bg-white dark:bg-sky-700 justify-end gap-4 items-center p-3"
-                hx-get="find-aods" hx-target="#file-list" hx-swap="innerHTML" hx-indicator="#file-list-overlay">
+                class="flex content-stretch bg-white dark:bg-sky-700 justify-end gap-2 items-center p-3"
+                action="find-aods" method="post">
                 <label for="path-find">Path:</label>
-                <input class="bg-white border-sky-900 text-gray-800 rounded-lg flex-grow text-sm py-1 px-2 max-w-1/2 flex-shrink"
+                <input class="bg-white border-sky-900 text-gray-800 rounded-lg flex-grow min-w-0 text-sm py-1 px-2"
                     placeholder="ex. /alice/sim/2024/LHC24f3/0/523397" type="text" id="path-find" name="path" required>
                 <button class="bg-sky-900 hover:bg-sky-800 text-gray-50 rounded-lg font-bold py-1 px-2"
-                    type="submit" onclick="resolvePathForRequest(true)">Find AO2Ds</button>
+                    type="submit">Search</button>
             </form>
             <div class="bg-white dark:bg-sky-700 border-b-2 border-dotted p-3">
                 <div class="flex justify-end items-center gap-2">
@@ -89,28 +83,11 @@
                         type="button">Get Random Subset</button>
                 </div>
             </div>
-            <div id="file-list" class="overflow-y-auto flex-grow min-h-0"></div>
-        </div>
-
-        <div id="find-panel" class="hidden flex flex-col max-h-96 min-h-96">
-            <form id="find-aods-form"
-                class="flex content-stretch bg-white dark:bg-sky-700 justify-end gap-4 items-center p-3"
-                hx-get="find-aods" hx-target="#file-list" hx-swap="innerHTML" hx-indicator="#file-list-overlay">
-                <label for="path-find">Path:</label>
-                <input class="bg-white border-sky-900 text-gray-800 rounded-lg flex-grow text-sm py-1 px-2 max-w-1/2 flex-shrink"
-                    placeholder="ex. /alice/sim/2024/LHC24f3/0/523397" type="text" id="path-find" name="path" required>
-                <button class="bg-sky-900 hover:bg-sky-800 text-gray-50 rounded-lg font-bold py-1 px-2"
-                    type="submit" onclick="resolvePathForRequest(true)">Find AO2Ds</button>
-            </form>
-            <div class="bg-white dark:bg-sky-700 border-b-2 border-dotted p-3">
-                <div class="flex justify-end items-center gap-2">
-                    <span>or</span>
-                    <button id="switch-to-random-button"
-                        class="bg-sky-900 hover:bg-sky-800 text-gray-50 rounded-lg font-bold py-1 px-2 whitespace-nowrap"
-                        type="button">Get Random Subset</button>
-                </div>
-            </div>
-            <div id="file-list" class="overflow-y-auto flex-grow min-h-0"></div>
+            <section id="available-pane" aria-label="Available files" class="dataset-file-pane flex flex-col min-h-0 flex-grow">
+                <p id="available-summary" role="status" class="dataset-file-summary">Search a directory to see available files.</p>
+                <ul id="file-list" class="dataset-file-list flex-grow" aria-label="Available files"></ul>
+                {{ template "training-datasets_browser-pager" "available" }}
+            </section>
         </div>
 
         <div id="file-list-overlay" class="display-htmx-indicator absolute inset-0 bg-sky-200 opacity-50 z-10">
@@ -128,166 +105,36 @@
           hx-target-4*="#errors"
           hx-target-5*="#errors"
           hx-post="/training-datasets"
-          hx-vals="js:{...getSelectedFiles()}"
           hx-ext="json-enc"
           class="grid grid-cols-1 lg:grid-cols-2 items-start auto-rows-auto gap-3 w-full p-2">
-        <div class="text-lg text-red-600 col-span-1 lg:col-span-2 text-center w-full" id="errors"></div>
+        <div class="text-lg text-red-600 col-span-1 lg:col-span-2 text-center w-full" id="errors" role="alert"></div>
         <label class="justify-self-start lg:justify-self-end text-lg self-center" for="train-dataset-name">Training dataset name:</label>
         <input type="text" class="bg-white border-sky-900 text-gray-800 rounded-lg text-lg py-1 px-2"
             name="name" id="train-dataset-name" required />
-        <h2 class="justify-self-start lg:justify-self-end text-lg self-start">Selected files:</h2>
-        <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2" id="selected-files"></ul>
+        <h2 id="selected-heading" class="justify-self-start lg:justify-self-end text-lg self-start">Selected files:</h2>
+        <section id="selected-pane" aria-labelledby="selected-heading" class="dataset-file-pane rounded-lg">
+            <p id="selected-summary" role="status" class="dataset-file-summary">0 files · 0 bytes</p>
+            <ul id="selected-files" class="dataset-file-list" aria-labelledby="selected-heading"></ul>
+            {{ template "training-datasets_browser-pager" "selected" }}
+        </section>
+        <input type="hidden" name="Draft" id="dataset-browser-draft" />
         <button
             class="col-span-1 lg:col-span-2 justify-self-end bg-sky-900 hover:bg-sky-800 text-gray-50 rounded-lg font-bold py-1 px-2 text-lg"
             type="submit">Submit</button>
     </form>
 </div>
 
-<script>
-    function getCurrentTreePath() {
-        const treeEl = document.getElementById('tree-current-path');
-        return treeEl ? (treeEl.textContent || '').trim() : '';
-    }
-
-    function setDatasetPath(pathValue) {
-        const value = (pathValue || '').trim();
-        if (!value) return '';
-
-        const randomInput = document.getElementById('path-random');
-        const findInput = document.getElementById('path-find');
-        if (randomInput) randomInput.value = value;
-        if (findInput) findInput.value = value;
-        return value;
-    }
-
-    function resolvePathForRequest(preferTreePath = false) {
-        const randomInput = document.getElementById('path-random');
-        const findInput = document.getElementById('path-find');
-        const typedValue = ((randomInput && randomInput.value) || (findInput && findInput.value) || '').trim();
-        const treePath = getCurrentTreePath();
-
-        let v = typedValue;
-        if (preferTreePath && treePath) {
-            v = treePath;
-        } else if (!v) {
-            v = treePath;
-        }
-        return setDatasetPath(v);
-    }
-
-    const showFindPanel = () => {
-        document.getElementById('random-panel').classList.add('hidden');
-        document.getElementById('find-panel').classList.remove('hidden');
-    };
-
-    const showRandomPanel = () => {
-        document.getElementById('find-panel').classList.add('hidden');
-        document.getElementById('random-panel').classList.remove('hidden');
-    };
-
-    const clearErrors = () => {
-        const errors = document.getElementById('errors');
-        if (errors) errors.innerHTML = '';
-    };
-
-    const handleFileListBeforeSwap = (event) => {
-        const parser = new DOMParser();
-        const serializer = new XMLSerializer();
-        const fileList = parser.parseFromString(event.detail.serverResponse, 'text/xml');
-        const selectedFiles = Array.from(document.querySelectorAll('#selected-files li')).map(item => item.getAttribute('data-path'));
-
-        fileList.querySelectorAll('ul li').forEach(fileListItem => {
-            if (selectedFiles.includes(fileListItem.getAttribute('data-path'))) {
-                fileListItem.remove();
-            }
-        });
-
-        event.detail.serverResponse = serializer.serializeToString(fileList);
-    };
-
-    const insertSortedDataPath = (listNode, node) => {
-        const children = Array.from(listNode.children);
-        const before = children.find(it => it.getAttribute('data-path') > node.getAttribute('data-path'))
-        listNode.insertBefore(node, before)
-    }
-
-    const handleFileClick = (event) => {
-        const target = event.target.closest('.file');
-        if (!target) return;
-
-        const selectedFilesList = document.getElementById('selected-files')
-        const clone = target.cloneNode(true)
-        insertSortedDataPath(selectedFilesList, clone);
-        target.remove();
-    };
-
-    const handleSelectedFileClick = (event) => {
-        const target = event.target.closest('.file');
-        if (!target) return;
-
-        const fileList = document.querySelector('#file-list ul')
-        if (!fileList) return;
-        const clone = target.cloneNode(true)
-        insertSortedDataPath(fileList, clone)
-        target.remove();
-    };
-
-    document.getElementById('file-list').addEventListener('htmx:beforeSwap', handleFileListBeforeSwap);
-    document.getElementById('file-list').addEventListener('click', handleFileClick);
-    document.getElementById('selected-files').addEventListener('click', handleSelectedFileClick);
-    document.getElementById('switch-to-find-button').addEventListener('click', function () {
-        showFindPanel();
-        resolvePathForRequest(true);
-        htmx.trigger(document.getElementById('find-aods-form'), 'submit');
-    });
-    document.getElementById('switch-to-random-button').addEventListener('click', function () {
-        resolvePathForRequest(true);
-        showRandomPanel();
-    });
-    document.getElementById('random-subset-form').addEventListener('htmx:beforeRequest', function (evt) {
-        resolvePathForRequest(true);
-        clearErrors();
-        if (document.querySelectorAll('#selected-files li').length === 0) return;
-        if (!confirm('You already have files in Selected files. The random subset will replace them. Do you want to continue?')) {
-            evt.preventDefault();
-        }
-    });
-
-    document.getElementById('find-aods-form').addEventListener('htmx:beforeRequest', function () {
-        clearErrors();
-    });
-
-    document.getElementById('find-aods-form').addEventListener('htmx:afterRequest', function (evt) {
-        if (!evt.detail.successful) return;
-        clearErrors();
-    });
-
-    document.getElementById('random-subset-form').addEventListener('htmx:afterRequest', function (evt) {
-        const status = evt.detail.xhr ? evt.detail.xhr.status : 0;
-        if (status < 200 || status >= 300) return;
-        clearErrors();
-        showFindPanel();
-        resolvePathForRequest(true);
-        htmx.trigger(document.getElementById('find-aods-form'), 'submit');
-    });
-
-    const getSelectedFiles = () => {
-        const selectedFiles = [];
-        document.querySelectorAll('#selected-files li').forEach(function (item) {
-            selectedFiles.push({
-                Path: item.getAttribute("data-path"),
-                LHCPeriod: item.querySelector('[name="LHCPeriod"]').textContent,
-                RunNumber: parseInt(item.querySelector('[name="runNumber"]').textContent),
-                AODNumber: parseInt(item.querySelector('[name="AODNumber"]').textContent),
-                Size: parseInt(item.querySelector('[name="size"]').getAttribute("int-size")),
-                Name: "AO2D.root"
-            });
-        });
-
-        return {
-            AODFiles: selectedFiles,
-        }
-    }
-</script>
+<template id="dataset-file-row">
+    <li><button type="button" class="dataset-file-row"><span></span><span></span></button></li>
+</template>
+<script src="/static/js/dataset-browser.js" defer></script>
 {{ template "footer" . }}
+{{ end }}
+
+{{ define "training-datasets_browser-pager" }}
+<div role="group" aria-label="{{ . }} file pages" class="dataset-file-pager" hidden>
+    <button type="button" data-step="-1">Previous</button>
+    <span></span>
+    <button type="button" data-step="1">Next</button>
+</div>
 {{ end }}

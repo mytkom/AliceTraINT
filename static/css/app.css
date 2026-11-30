@@ -1010,3 +1010,70 @@ html:has(> .app-shell) {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.dataset-file-pane {
+    min-width: 0;
+    background: var(--panel);
+}
+
+.dataset-file-summary {
+    padding: 8px 12px;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+.dataset-file-list {
+    min-height: 0;
+    max-height: 16rem;
+    overflow-y: auto;
+    padding: 0 12px;
+}
+
+.dataset-file-list:empty {
+    display: none;
+}
+
+.dataset-file-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 8px;
+    width: 100%;
+    padding: 6px 8px;
+    margin-block: 2px;
+    border-radius: 6px;
+    background: var(--surface);
+    text-align: start;
+    overflow-wrap: anywhere;
+    font-size: .875rem;
+}
+
+.dataset-file-row:hover,
+.dataset-file-pager button:hover:not(:disabled) {
+    color: var(--accent);
+}
+
+.dataset-file-row:focus-visible,
+.dataset-file-pager button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+.dataset-file-pager:not([hidden]) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px;
+}
+
+.dataset-file-pager button {
+    min-height: 36px;
+    padding: 2px 8px;
+    font-weight: 650;
+}
+
+.dataset-file-pager button:disabled {
+    opacity: .55;
+}
