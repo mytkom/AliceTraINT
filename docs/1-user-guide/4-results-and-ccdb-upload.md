@@ -6,7 +6,7 @@ Open **Tasks** and click a task's name. Results appear step by step while the ta
 
 ## Plots
 
-The **Results atlas** shows 12 plots per page. Enter part of a plot name or choose a category, then click **Apply**. Search ignores case. Use **Previous** and **Next** to page through the matches. Older uploads keep their original names. Unrecognized names appear under **Other**.
+The **Results atlas** shows up to six plots per page. Enter part of a plot name or choose a category, then click **Apply**. Search ignores case. Use **Previous** and **Next** to page through the matches. A plot uses the category provided by the training machine. For uploads without a category, the atlas groups recognized plot names and puts the rest under **Other**.
 
 Click a thumbnail to load the full-size plot. **Previous plot**, **Next plot** and the arrow keys move within the current page. **Open original** opens the file in a new tab. Close the viewer with **Close** or Escape.
 

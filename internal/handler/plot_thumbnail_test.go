@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mytkom/AliceTraINT/internal/service"
 	"github.com/stretchr/testify/require"
 )
 
@@ -21,7 +22,7 @@ func TestPlotThumbnail(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, png.Encode(file, image.NewRGBA(image.Rect(0, 0, 480, 640))))
 	require.NoError(t, file.Close())
-	preview := PlotThumbnail(dir)
+	preview := PlotThumbnail(service.NewLocalFileService(dir))
 	request := func(path, tag string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, "/plot-thumbnails/"+path, nil)
 		req.SetPathValue("file", path)

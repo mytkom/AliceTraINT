@@ -97,15 +97,15 @@ three repetitions. Times are median frame proxies.
 
 #### Results atlas
 
-Three cold Chrome repetitions per fixture. Each page requested 12 thumbnails, with
+Three cold Chrome repetitions per fixture. Each page requested six thumbnails, with
 zero original requests before opening the viewer. Opening a card and advancing once
 requested two originals and used one full-size image element. The runner gates fewer
-than 45,000 HTML bytes, 220,000 thumbnail bytes and 450 document elements.
+than 45,000 HTML bytes, 110,000 thumbnail bytes and 450 document elements.
 
 | Plots | Document elements | Cards | Thumbnail requests | Thumbnail bytes | HTML bytes | First thumbnail frame | Next full-size frame |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 180 | 211 | 12 | 12 | 184,272 | 14,656 | 123 ms | 23 ms |
-| 738 | 211 | 12 | 12 | 184,272 | 14,684 | 115 ms | 28 ms |
+| 180 | 164 | 6 | 6 | 92,136 | 10,345 | 111 ms | 36 ms |
+| 738 | 164 | 6 | 6 | 92,136 | 10,345 | 129 ms | 25 ms |
 
 #### Gallery before the atlas
 

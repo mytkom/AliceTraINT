@@ -9,13 +9,13 @@ describe('Results atlas', () => {
             cy.intercept('GET', '/plot-thumbnails/**').as('thumb');
             cy.intercept('GET', '/data/*.png').as('original');
             cy.contains('a', `Fixture gallery ${total}`).click();
-            cy.contains('#plots [role=status]', `1–12 of ${total}`);
-            cy.get('.plot-card').should('have.length', 12);
+            cy.contains('#plots [role=status]', `1–6 of ${total}`);
+            cy.get('.plot-card').should('have.length', 6);
             cy.get('@original.all').should('have.length', 0);
             cy.get('.plot-card img').first().should(([img]) => {
                 expect(img.naturalWidth).to.equal(256);
             });
-            cy.get('@thumb.all').its('length').should('be.within', 1, 12);
+            cy.get('@thumb.all').its('length').should('be.within', 1, 6);
             cy.document().then(doc => expect(doc.querySelectorAll('*').length).to.be.lessThan(450));
             cy.location('href').then(url => cy.request(url).its('body.length').should('be.lessThan', 45000));
             cy.get('.plot-card').first().invoke('attr', 'href').as('firstPlot', { type: 'static' });
@@ -30,8 +30,8 @@ describe('Results atlas', () => {
             cy.get('.plot-card').first().should('be.focused');
             cy.get('.plot-viewer img').should('not.have.attr', 'src');
             cy.contains('[aria-label="Plot pages"] a', 'Next').click();
-            cy.contains('#plots [role=status]', `13–24 of ${total}`);
-            cy.get('.plot-card').should('have.length', 12);
+            cy.contains('#plots [role=status]', `7–12 of ${total}`);
+            cy.get('.plot-card').should('have.length', 6);
             cy.get('@firstPlot').then(path => cy.get('.plot-card').first().should('not.have.attr', 'href', path));
         });
     }
@@ -51,15 +51,19 @@ describe('Results atlas', () => {
         cy.contains('Clear filters').click();
         cy.location('pathname').then(path => {
             for (const [category, count] of [
-                ['Efficiency', 30], ['Purity', 35], ['Precision-recall', 30],
+                ['Efficiency', 30], ['Purity', 34], ['Precision-recall', 30],
                 ['Training splits', 30], ['Detector availability', 30], ['Correlations', 5], ['Particle composition', 5], ['Missing detectors', 5],
-                ['Detector importance', 5], ['Other', 5],
+                ['Detector importance', 5], ['Other', 5], ['Validation curves', 1],
             ]) {
                 cy.request({ url: path, qs: { category } }).then(({ body }) => {
                     expect(body).to.include(`of ${count} plots`);
                 });
             }
         });
+        cy.get('select[name=category]').select('Validation curves');
+        cy.contains('button', 'Apply').click();
+        cy.get('.plot-card').should('have.length', 1).and('contain.text', 'p_purity_optimized_threshold.png');
+        cy.contains('.task-detail-metadata a', 'Mixed periods 2023').should('have.attr', 'href', '/training-datasets/1');
         cy.get('.atlas-logs a[target=_blank]').should('have.attr', 'href', '/data/pdi_plots_out.log');
         cy.get('.atlas-models a[download]').should('have.attr', 'href', '/data/pion.onnx');
         cy.get('.atlas-sidebar a[download]').each(link => cy.request(link.attr('href')).its('status').should('eq', 200));

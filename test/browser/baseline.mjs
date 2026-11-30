@@ -342,9 +342,9 @@ try {
       if (!path) throw new Error(`Gallery fixture ${plots} missing from task list`);
       await navigate(path);
       const metrics = await evaluate(`(${galleryInBrowser})()`);
-      if (metrics.plotResponses !== 12 || metrics.plotElements !== 12 ||
+      if (metrics.plotResponses !== 6 || metrics.plotElements !== 6 ||
           metrics.originalsBeforeOpen !== 0 || metrics.originalsAfterNext !== 2 || metrics.fullSizeElements !== 1 ||
-          metrics.plotBodyBytes <= 0 || metrics.plotBodyBytes >= 220000 ||
+          metrics.plotBodyBytes <= 0 || metrics.plotBodyBytes >= 110000 ||
           metrics.pageBodyBytes <= 0 || metrics.pageBodyBytes >= 45000 || metrics.documentElements >= 450) {
         throw new Error(`Unexpected gallery fixture: ${JSON.stringify(metrics)}`);
       }

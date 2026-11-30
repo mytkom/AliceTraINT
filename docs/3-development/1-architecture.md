@@ -120,9 +120,9 @@ Directory listings and AOD searches in JAliEn are slow, so the web app keeps the
 
 The MonALISA run list is fetched on first use and kept in memory until the web app restarts. Both caches are local to the app process.
 
-The Results atlas counts matching images in PostgreSQL and selects 12 rows per page. The uploader’s result name supplies the category. The thumbnail handler reads the original upload from the configured data directory and scales it to a JPEG up to 256 pixels on its longest edge. Two source images can be decoded at once per app process. A source over 16 megapixels can still be opened from its card.
+The Results atlas counts matching images in PostgreSQL and selects up to six per page. An optional category supplied by the training machine takes precedence over the category inferred from the result name.
 
-The browser stores thumbnails privately and revalidates them with an ETag derived from the source size, modification time and thumbnail version. On a matching request, the app checks authentication and returns HTTP 304 before decoding the file. It writes no thumbnail files to EOS. Existing uploads work without a backfill.
+Image uploads generate a JPEG up to 256 pixels on its longest edge beside the original in the configured data directory. The sidecar uses the original filename plus `.thumb.jpg`. On the first preview request for an older image, the same method creates a missing sidecar. Each app process serializes thumbnail creation and publishes completed files by atomic rename. Subsequent requests serve the saved JPEG. Browsers revalidate privately using its ETag. If a source exceeds 16 megapixels or cannot be decoded, the original upload remains available.
 
 ### How training dataset drafts work
 

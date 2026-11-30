@@ -112,6 +112,8 @@ func seedGalleries(db *gorm.DB, dataDir string) error {
 				File: models.File{Name: name, Path: service.DataURLPrefix + name, Size: uint64(encoded.Len())},
 			}
 		}
+		category := "Validation curves"
+		results[4].Category = &category
 		if err := db.CreateInBatches(&results, 100).Error; err != nil {
 			return err
 		}

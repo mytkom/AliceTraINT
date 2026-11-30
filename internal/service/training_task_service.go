@@ -106,7 +106,7 @@ func (s *TrainingTaskService) GetFieldGroups() []NNFieldGroup {
 }
 
 func (s *TrainingTaskService) GetByID(id uint) (*TrainingTaskWithResults, error) {
-	trainingTask, err := s.TrainingTask.GetByID(uint(id))
+	trainingTask, err := s.TrainingTask.GetDetailsByID(id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, errTaskNotFound

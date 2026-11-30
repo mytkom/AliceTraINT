@@ -6,7 +6,7 @@ import (
 	"github.com/mytkom/AliceTraINT/internal/db/models"
 )
 
-const PlotPageSize = 12
+const PlotPageSize = 6
 
 type Plot struct {
 	Name, Path, Category string
@@ -41,21 +41,22 @@ var plotCategories = []struct{ label, pattern string }{
 func (r *trainingTaskResultRepository) Plots(taskID uint, search, category string, page int) (PlotPage, error) {
 	var result PlotPage
 	var classify strings.Builder
-	classify.WriteString("CASE ")
+	classify.WriteString("COALESCE(NULLIF(trim(upload_category), ''), CASE ")
 	var args []any
 	for _, group := range plotCategories {
 		classify.WriteString("WHEN stem ~ ? THEN ? ")
 		args = append(args, group.pattern, group.label)
-		result.Categories = append(result.Categories, group.label)
 	}
-	classify.WriteString("ELSE 'Other' END AS category")
-	result.Categories = append(result.Categories, "Other")
+	classify.WriteString("ELSE 'Other' END) AS category")
 	names := r.db.Table("training_task_results AS results").
-		Select(`results.id, results.created_at, results.name, files.path,
+		Select(`results.id, results.created_at, results.name, results.category AS upload_category, files.path,
             regexp_replace(lower(results.name), '[.](png|jpg|jpeg|gif)$', '') AS stem`).
 		Joins("JOIN files ON files.id = results.file_id AND files.deleted_at IS NULL").
 		Where("results.training_task_id = ? AND results.type = ? AND results.deleted_at IS NULL", taskID, models.Image)
 	classified := r.db.Table("(?) AS names", names).Select("names.*, "+classify.String(), args...)
+	if err := r.db.Table("(?) AS groups", classified).Distinct("category").Order("category").Pluck("category", &result.Categories).Error; err != nil {
+		return result, err
+	}
 	matches := r.db.Table("(?) AS plots", classified)
 	if search != "" {
 		matches = matches.Where("lower(name || ' ' || category) LIKE lower(?) ESCAPE '!'", taskListPattern(search))
