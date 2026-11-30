@@ -120,7 +120,7 @@ Directory listings and AOD searches in JAliEn are slow, so the web app keeps the
 
 The MonALISA run list is fetched on first use and kept in memory until the web app restarts. Both caches are local to the app process.
 
-The Results atlas counts matching images in PostgreSQL and selects up to six per page. An optional category supplied by the training machine takes precedence over the category inferred from the result name.
+The Results atlas counts matching images in PostgreSQL and selects up to six per page. The category filter lists the categories stored for images in that task.
 
 Image uploads generate a JPEG up to 256 pixels on its longest edge beside the original in the configured data directory. The sidecar uses the original filename plus `.thumb.jpg`. On the first preview request for an older image, the same method creates a missing sidecar. Each app process serializes thumbnail creation and publishes completed files by atomic rename. Subsequent requests serve the saved JPEG. Browsers revalidate privately using its ETag. If a source exceeds 16 megapixels or cannot be decoded, the original upload remains available.
 

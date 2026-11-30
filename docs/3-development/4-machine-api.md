@@ -102,7 +102,7 @@ Stores one file of the task. The body is `multipart/form-data` with these fields
 | `file-type` | The result type number (see the table below) |
 | `name` | Name shown on the task page, for example `proton.onnx` |
 | `description` | Description shown for logs |
-| `category` | Optional text for image results (file type 1), for example `Validation curves`. Omit it or leave it blank to use the category inferred from the plot name. |
+| `category` | Optional text for image results (file type 1), for example `Validation curves`. Omit it or leave it blank to leave the plot uncategorized. |
 
 The web app saves the file in its data directory under the current date and returns the new result as JSON.
 

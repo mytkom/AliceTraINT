@@ -38,27 +38,20 @@ describe('Results atlas', () => {
 
     it('filters legacy names across pages and keeps result actions available', () => {
         cy.contains('a', 'Fixture gallery 180').click();
-        cy.get('select[name=category]').select('Training splits');
-        cy.get('[name=q]').type('ANTIPROTON');
+        cy.get('select[name=category] option').should('have.length', 2);
+        cy.get('[name=q]').type('ANTIPROTON_split.train');
         cy.contains('button', 'Apply').click();
         cy.contains('#plots [role=status]', '1–5 of 5 plots');
         cy.get('.plot-card').should('have.length', 5).each(card => {
             expect(card.text()).to.include('antiproton_Split.TRAIN');
+            expect(card.find('span')).to.have.length(0);
         });
         cy.get('[name=q]').clear().type('%');
         cy.contains('button', 'Apply').click();
         cy.contains('No plots match these filters.');
         cy.contains('Clear filters').click();
         cy.location('pathname').then(path => {
-            for (const [category, count] of [
-                ['Efficiency', 30], ['Purity', 34], ['Precision-recall', 30],
-                ['Training splits', 30], ['Detector availability', 30], ['Correlations', 5], ['Particle composition', 5], ['Missing detectors', 5],
-                ['Detector importance', 5], ['Other', 5], ['Validation curves', 1],
-            ]) {
-                cy.request({ url: path, qs: { category } }).then(({ body }) => {
-                    expect(body).to.include(`of ${count} plots`);
-                });
-            }
+            cy.request({ url: path, qs: { category: 'Purity' } }).its('body').should('include', 'No plots match');
         });
         cy.get('select[name=category]').select('Validation curves');
         cy.contains('button', 'Apply').click();
