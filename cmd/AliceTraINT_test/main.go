@@ -52,9 +52,10 @@ func serve(root string, baseline bool) error {
 	}
 
 	cfg := &config.Config{
-		DataDirPath: dataDir,
-		DocsDirPath: "docs",
-		NNArchPath:  "web/nn_architectures/proposed.json",
+		DatasetDraftTTL: config.DatasetDraftTTLFromEnv(),
+		DataDirPath:     dataDir,
+		DocsDirPath:     "docs",
+		NNArchPath:      "web/nn_architectures/proposed.json",
 	}
 
 	// Initialize GORM with PostgreSQL driver

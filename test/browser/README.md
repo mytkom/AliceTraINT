@@ -40,25 +40,28 @@ BASELINE_REPETITIONS=1 CHROME_BIN=chromium npm run test:baseline
 The JSON report is saved to `artifacts/browser/baseline/results.json`. It
 covers the first two pages of 1,000-task and 1,000-dataset filtered lists,
 the first two run pages of a 13,355-file dataset, two AOD directories,
-a 6,000-file subset that refreshes the larger directory, and two tasks
+a 6,000-file subset from the larger directory, and two tasks
 with 180 and 738 plot URLs. The task list must render 25 rows with one
 list request under 30 KB per page. The dataset list must render 25 rows
 with one list request under 40 KB and fewer than 500 document elements.
 Dataset details must render 50 run summaries with a document body under
-55 KB and fewer than 400 elements. List and detail frame proxies use two
-animation frames after the rows appear.
+55 KB and fewer than 400 elements. The file browser must render at most
+50 rows per pane and fewer than 650 document elements. The initial search
+or subset and the following single-file selection each make one request
+with a body under 30 KB. List and detail frame proxies use two animation
+frames after the rows appear.
 
 The AOD metadata is generated in Go. Each plot URL serves a 640×480 synthetic PNG through the
 real authenticated file route. The payload is the same for all plots.
 
 Chrome runs headless at 1920×1080 over loopback with its HTTP cache disabled.
-Directory navigation finishes before each timed action. The first repetition
-fills the server's AOD response cache. Later requests to the same route can
-use that cache. AOD payloads come from Resource Timing and exclude HTTP
-headers. The report includes the number of elements in the document and
-records each action's XHR, each gallery's image responses, and image
-elements. The AOD first-frame proxy is two animation frames after HTMX
-settles. For the gallery it is two frames after the first carousel image
+Directory navigation finishes before each timed action. The JAliEn fixture
+returns prebuilt AOD metadata. The file browser pages through the search
+snapshot kept in the draft. AOD payloads come from Resource Timing and
+exclude HTTP headers. The report includes the number of elements in the
+document and records each action's requests, each gallery's image responses,
+and image elements. The AOD first-frame proxy is two animation frames
+after the updated rows enter the DOM. For the gallery it is two frames after the first carousel image
 decodes. A file selection and a click on the next gallery image use the
 same frame proxy. Gallery page load completion is recorded separately.
 
@@ -73,11 +76,26 @@ scrolling, or the cost of selecting files across directories.
 payloads were identical across three repetitions. Times are medians.
 MB and KB use decimal units.
 
+#### File browser with paging
+
+Chrome 156.0.8078.79 over loopback. Counts and response sizes matched across
+three repetitions. Times are median frame proxies.
+
+| Dataset action | Available / selected totals | Rendered rows | Document elements | Initial response | Single-select response | First available / selected frame | Single select |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Find 10,581 files | 10,581 / 0 | 50 / 0 | 323 | 8,015 B | 8,170 B | 39 ms / — | 33 ms |
+| Find 13,355 files | 13,355 / 0 | 50 / 0 | 323 | 8,116 B | 8,273 B | 30 ms / — | 33 ms |
+| Select a 6,000-file subset | 7,355 / 6,000 | 50 / 50 | 523 | 16,010 B | 16,011 B | 41 ms / 41 ms | 33 ms |
+
+#### File browser before paging
+
 | Dataset action | Available / selected rows after action | Document elements | XHR count | XHR bodies | First available frame | First selected frame | Single select |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Find 10,581 files | 10,581 / 0 | 105,924 | 1 | 10.35 MB | 3.54 s | — | 401 ms |
 | Find 13,355 files | 13,355 / 0 | 133,664 | 1 | 13.10 MB | 4.87 s | — | 443 ms |
 | Select a 6,000-file subset | 7,355 / 6,000 | 133,664 | 2 | 5.87 + 13.10 MB | 7.52 s | 2.48 s | 309 ms |
+
+#### Gallery baseline
 
 | Plots | Document elements | Image elements | Image requests | Image bodies | HTML body | First plot frame | Page load | Next plot |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

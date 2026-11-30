@@ -85,22 +85,22 @@ Every request passes through `LogMw` and `RecoverMw`, which log the request and 
 ```mermaid
 flowchart TD
   accTitle: Request middleware
-  accDescr: A request passes LogMw and RecoverMw, then the router. Routes for training datasets, tasks and machines pass AuthMw, then BlockHTMXMw for full pages or ValidateHTMXMw for partials, and CacheMw on two JAliEn routes, before the handler. The landing page and the docs pass only BlockHTMXMw. Queue routes go straight to the handler. The handler calls a service, which uses a repository to reach the database.
+  accDescr: A request passes LogMw and RecoverMw, then the router. Routes for training datasets, tasks and machines pass AuthMw, then BlockHTMXMw for full pages or ValidateHTMXMw for partials, and CacheMw on the directory listing route, before the handler. The landing page and the docs pass only BlockHTMXMw. Queue routes go straight to the handler. The handler calls a service, which uses a repository to reach the database.
 
   request([Request]) --> log[LogMw] --> recover[RecoverMw] --> router[Router]
   router -->|"/ and /docs"| block[BlockHTMXMw]
   router -->|datasets, tasks, machines| auth[AuthMw]
   router -->|queue routes| handler
   auth -->|full-page routes| block
-  auth -->|partial routes| validate[ValidateHTMXMw]
-  validate -->|explore-directory, find-aods| cachemw[CacheMw]
+  auth -->|partial and file browser routes| validate[ValidateHTMXMw]
+  validate -->|explore-directory| cachemw[CacheMw]
   block & validate & cachemw --> handler[Handler]
   handler --> service[Service] --> repository[Repository] --> db[(Database)]
 ```
 
 `AuthMw` checks the session and puts the logged-in user into the request context. Without a login, it redirects to the landing page.
 
-The two HTMX middleware keep full pages and partials apart. HTMX marks every request it sends with the [request header](https://htmx.org/reference/#request_headers) `HX-Request: true`. A full page, such as `/training-tasks`, includes the header, the navigation and the footer, so loading one through HTMX would nest a second page inside the first. A partial, such as `/training-tasks/list`, is an HTML fragment meant to replace part of a page, so opening it directly in the browser shows an unstyled piece of a page. `BlockHTMXMw` therefore rejects HTMX requests on full pages, and `ValidateHTMXMw` accepts only HTMX requests on partials. Both answer a request of the wrong kind with status 422.
+The two HTMX middleware keep full pages and partials apart. HTMX marks every request it sends with the [request header](https://htmx.org/reference/#request_headers) `HX-Request: true`. A full page, such as `/training-tasks`, includes the header, the navigation and the footer, so loading one through HTMX would nest a second page inside the first. A partial, such as `/training-tasks/list`, is an HTML fragment meant to replace part of a page, so opening it directly in the browser shows an unstyled piece of a page. `BlockHTMXMw` therefore rejects HTMX requests on full pages, and `ValidateHTMXMw` accepts only HTMX requests on partials. Both answer a request of the wrong kind with status 422. The dataset file browser sends the same header on its JSON requests.
 
 The routes that training modules call (`/training-machines/{id}/training-task` and the `/training-tasks/{id}/…` status and result routes) have no middleware of their own. Their handler checks the machine's secret key from the `Secret-Id` header and answers 401 if it does not match.
 
@@ -116,9 +116,30 @@ The landing page and these docs are public. Every page about training datasets, 
 
 ## Caching
 
-Directory listings and AOD searches in JAliEn are slow, so the web app keeps their results in memory for `ALICETRAINT_JALIEN_CACHE_MINUTES` minutes (60 by default). The cache holds the rendered responses of `explore-directory` and `find-aods`, keyed by URL, and the AOD file lists used when selecting files across runs.
+Directory listings and AOD searches in JAliEn are slow, so the web app keeps their results in memory for `ALICETRAINT_JALIEN_CACHE_MINUTES` minutes (60 by default). The cache holds rendered `explore-directory` responses keyed by URL and AOD file metadata keyed by search path.
 
-The MonALISA run list is fetched on first use and kept in memory until the web app restarts. Neither cache is shared, which is fine because production runs one instance of the web app.
+The MonALISA run list is fetched on first use and kept in memory until the web app restarts. Both caches are local to the app process.
+
+### How training dataset drafts work
+
+A dataset draft holds the current search path, its sorted AOD metadata, and the full selection keyed by file path. The app stores this state in memory and associates it with the authenticated user's ID. The creation page puts the opaque draft ID in `/training-datasets/new?draft=<id>` so a reload can restore the selection. **Resume draft** on the dataset index lists the signed-in user's active drafts in groups of 25, newest edit first, using the stored UTC timestamp as the label.
+
+| Draft request | Effect |
+| --- | --- |
+| `POST /training-datasets/drafts` | Creates a draft. The initial search or subset can be included in the same request. |
+| `GET /training-datasets/drafts/{id}` | Returns up to 50 files per pane and the counts and sizes across all pages. |
+| `PUT /training-datasets/drafts/{id}/search` | Replaces the search snapshot and preserves files selected from earlier directories. |
+| `PUT /training-datasets/drafts/{id}/selection` | Replaces the selection with the requested subset and returns the available files for that path. |
+| `PATCH /training-datasets/drafts/{id}/selection` | Adds or removes a file by path. |
+| `GET /training-datasets/drafts` | Lists the authenticated user's active draft IDs and last-edited timestamps. |
+
+A search or subset request reads the JAliEn metadata cache and calls JAliEn on a cache miss. Subset selection runs in Go using that result. Paging, resuming, and adding or removing files use the draft's stored metadata. Drafts hold their search snapshots independently of the JAliEn cache's expiry.
+
+On submission, `POST /training-datasets` receives the dataset name and draft ID, reads the entire selection, and uses MonALISA and CCDB to resolve run metadata before writing the dataset to PostgreSQL. A successful save removes the draft. The name lives in the creation form until submission.
+
+The draft store removes inactive drafts after `ALICETRAINT_DATASET_DRAFT_TTL` (one hour by default). Opening or editing a draft extends its lifetime. Listing drafts leaves their expiration and last-edited times alone. Drafts are process-local, so an app restart clears them.
+
+To serve drafts across replicas, put the draft record in a shared store such as Redis, keyed by draft ID. Store the owner ID, search snapshot, selection, and last-edited timestamp together. Apply edits and renew the inactivity TTL atomically so concurrent requests preserve each other's changes. A per-user index can supply the resume list in last-edited order and skip expired drafts. Share the session store as well so each replica can authenticate the user and check draft ownership. JAliEn caches can stay local to each replica because the draft carries its own search snapshot.
 
 ## Further reading
 

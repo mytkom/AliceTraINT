@@ -2,13 +2,13 @@
 
 A training dataset is a named list of simulated AOD files that training tasks use as input. The list is fixed once submitted, so the files behind every trained model stay known.
 
-To create a dataset, open **Datasets** and click **Create Training Dataset**. In the directory list on the left, open a production or one of its runs, for example `/alice/sim/2024/LHC24d1/`. Both ways of choosing files below search that directory.
+To create a dataset, open **Datasets** and click **Create Training Dataset**. Open a production or one of its runs under **Directories**, or enter the directory in **Search path**. Both ways of choosing files below use that path.
 
 ## Selecting files across runs
 
-Use **Choose random subset** on the right when the dataset should cover several runs. Enter the settings below and click **Select Random Subset**.
+Click **Random subset** next to **Find AO2Ds** when the dataset should cover several runs. Enter the settings below and click **Select Random Subset**.
 
-![Choose random subset with Run count 3 and Files per run 2 for the production LHC26e9](/docs/static/1-user-guide/2-training-datasets/random-subset.png)
+![Random subset settings with 6 runs and 1,000 files per run](/docs/static/1-user-guide/2-training-datasets/random-subset.png)
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -16,19 +16,27 @@ Use **Choose random subset** on the right when the dataset should cover several 
 | Files per run | 5 | Number of files from each run; runs with fewer files are skipped |
 | Min file size [MB] | 2048 | Smaller files are ignored; lower this value for productions with small files |
 
-Runs and files are chosen at even intervals, so the same settings always give the same selection. You can add or remove files by hand afterwards.
+Runs and files are chosen at even intervals, so the same settings always give the same selection. Confirm the replacement if you already selected files. You can add or remove files by hand afterwards.
 
 ## Choosing individual files
 
-Click **Find AO2Ds** to list every AOD file below the open directory, with its period, run number, file number and size.
+Click **Find AO2Ds** to search below the chosen path. Each row shows the period, run number, file number and size.
 
-Click a file to select it. To remove a file, click it under **Selected files**. The selection is kept when you search another directory, so one dataset can combine several productions.
+Click a row marked **+** under **Available files** to select it. To remove a file, click its row marked **−** under **Selected files**. On a narrow screen, use the **Available** and **Selected** tabs to switch lists. Selected files are hidden from the available list. Both lists show up to 50 files per page. Use **Previous** and **Next** to browse them. The counts and sizes cover all pages. Your selection is kept when you search another directory, so one dataset can combine several productions.
 
-![New dataset page with four files of run 526641 of LHC24d1 selected](/docs/static/1-user-guide/2-training-datasets/files-selected.png)
+![New dataset page showing page 2 of available and selected files](/docs/static/1-user-guide/2-training-datasets/files-selected.png)
+
+## Resuming a draft
+
+Reopen the creation-page URL or choose **Resume draft** next to **Create Training Dataset** on the Datasets page. Drafts are labeled with their last edited time in UTC.
+
+![The open Resume draft menu beside Create Training Dataset](/docs/static/1-user-guide/2-training-datasets/resume-draft.png)
+
+A draft expires after the configured inactivity period (one hour by default) or if the app restarts.
 
 ## Naming and submitting
 
-Enter a name in **Training dataset name** and click **Submit**. Dataset names are unique across all users, so choose a descriptive one such as `LHC24d1-526641`.
+Enter a name in **Training dataset name** and click **Submit**. This saves every selected file across all pages. Enter the name again if you left the page before submitting. Dataset names are unique across all users, so choose a descriptive one such as `LHC24d1-526641`.
 
 Submission takes a moment, because AliceTraINT looks up the production's runs to work out the validity period of models uploaded to CCDB later. The new dataset then appears in the list and can be used in a [training task](/docs/training-tasks).
 

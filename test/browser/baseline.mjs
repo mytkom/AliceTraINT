@@ -98,12 +98,19 @@ async function whenSettledInBrowser(path, subset) {
 
   const available = document.getElementById('file-list');
   const selected = document.getElementById('selected-files');
-  const availability = waitForSwap(available);
-  const selection = subset && waitForSwap(selected);
+  const waitForRows = list => new Promise(resolve => {
+    new MutationObserver((_, observer) => {
+      observer.disconnect();
+      resolve();
+    }).observe(list, { childList: true });
+  });
+  const count = id => Number(document.getElementById(id).textContent.split(' ')[0].replace(/[^0-9]/g, ''));
+  const availability = waitForRows(available);
+  const selection = subset && waitForRows(selected);
   const start = performance.now();
 
   if (subset) {
-    document.getElementById('path-random').value = path;
+    document.getElementById('switch-to-random-button').click();
     document.getElementById('runCount').value = 6;
     document.getElementById('filesPerRun').value = 1000;
     document.getElementById('minFileSizeMB').value = 0;
@@ -122,15 +129,19 @@ async function whenSettledInBrowser(path, subset) {
   const rows = available.querySelectorAll('li').length;
   const selectedRows = selected.querySelectorAll('li').length;
   const documentElements = document.querySelectorAll('*').length;
-  const file = available.querySelector('li');
+  const availableCount = count('available-summary');
+  const selectedCount = count('selected-summary');
+  const updated = waitForRows(selected);
   const selectStart = performance.now();
-  file.click();
+  available.querySelector('button').click();
+  await updated;
   await frame();
   const selectFrameMs = performance.now() - selectStart;
   const requests = performance.getEntriesByType('resource')
-    .filter(entry => entry.initiatorType === 'xmlhttprequest')
+    .filter(entry => entry.initiatorType === 'fetch')
     .map(entry => ({ path: new URL(entry.name).pathname, bodyBytes: entry.encodedBodySize }));
-  return { rows, selectedRows, documentElements, firstAvailableFrameMs, firstSelectedFrameMs, selectFrameMs, requests };
+  return { rows, selectedRows, availableCount, selectedCount, documentElements,
+    firstAvailableFrameMs, firstSelectedFrameMs, selectFrameMs, requests };
 }
 
 const taskListObserver = `
@@ -306,8 +317,12 @@ try {
     ]) {
       await navigate('/training-datasets/new');
       const metrics = await evaluate(`(${whenSettledInBrowser})(${JSON.stringify(path)}, ${subset})`);
-      if (metrics.rows + metrics.selectedRows !== available || metrics.selectedRows !== (subset ? 6000 : 0)) {
-        throw new Error(`Unexpected fixture size: ${JSON.stringify(metrics)}`);
+      if (metrics.availableCount + metrics.selectedCount !== available ||
+          metrics.selectedCount !== (subset ? 6000 : 0) ||
+          metrics.rows !== 50 || metrics.selectedRows !== (subset ? 50 : 0) ||
+          metrics.documentElements >= 650 || metrics.requests.length !== 2 ||
+          metrics.requests.some(request => request.bodyBytes <= 0 || request.bodyBytes >= 30000)) {
+        throw new Error(`Dataset browser exceeded its bounds: ${JSON.stringify(metrics)}`);
       }
       samples.push({ rep, available, subset, ...metrics });
     }

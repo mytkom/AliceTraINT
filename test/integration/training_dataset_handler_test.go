@@ -598,19 +598,110 @@ func TestTrainingDatasetHandler_FindAods_Success(t *testing.T) {
 		},
 	}, nil)
 
-	req, err := http.NewRequest("GET", fmt.Sprintf("/training-datasets/find-aods?path=%s", path), nil)
+	req, err := http.NewRequest("POST", fmt.Sprintf("/training-datasets/drafts?initial=search&path=%s", path), nil)
 	assert.NoError(t, err)
 	HTMXReq(req)
 	rr := addSessionCookie(t, ut.Auth, req, user.ID)
 
 	ut.Router.ServeHTTP(rr, req)
 
-	assert.Equal(t, http.StatusOK, rr.Code)
+	assert.Equal(t, http.StatusCreated, rr.Code)
 	responseBody := rr.Body.String()
 	assert.Contains(t, responseBody, "LHC24b1b")
 	assert.Contains(t, responseBody, "567454")
 	assert.Contains(t, responseBody, "LHC24c1")
 	assert.Contains(t, responseBody, "567451")
+}
+
+func TestTrainingDatasetHandler_BrowserPagesReuseSearch(t *testing.T) {
+	ut, cleanup := setupIntegrationTest(t)
+	defer cleanup()
+
+	user := &models.User{CernPersonId: "12345", Username: "user1"}
+	other := &models.User{CernPersonId: "12346", Username: "user2", Email: "other@example.com"}
+	require.NoError(t, ut.User.Create(user))
+	require.NoError(t, ut.User.Create(other))
+
+	const path = "/some/path"
+	files := make([]jalien.AODFile, 0, 103)
+	for i := 102; i >= 0; i-- {
+		files = append(files, jalien.AODFile{Path: fmt.Sprintf("%s/%03d/AO2D.root", path, i), Size: 1024})
+	}
+	ut.JAliEn.On("FindAODFiles", path).Return(files, nil).Once()
+
+	request := func(method, route string, values url.Values, owner uint, status int) []byte {
+		t.Helper()
+		var body []byte
+		if method == "PATCH" {
+			var err error
+			body, err = json.Marshal(map[string]string{"action": values.Get("action"), "file": values.Get("file")})
+			require.NoError(t, err)
+		}
+		req, err := http.NewRequest(method, "/training-datasets/"+route+"?"+values.Encode(), bytes.NewReader(body))
+		require.NoError(t, err)
+		if method == "PATCH" {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		HTMXReq(req)
+		rr := addSessionCookie(t, ut.Auth, req, owner)
+		ut.Router.ServeHTTP(rr, req)
+		require.Equal(t, status, rr.Code, rr.Body.String())
+		return rr.Body.Bytes()
+	}
+
+	type page struct {
+		Files                []jalien.AODFile
+		Count, Number, Pages int
+		Size                 string
+	}
+	var response struct {
+		Draft               string
+		Available, Selected page
+	}
+	require.NoError(t, json.Unmarshal(request("POST", "drafts", url.Values{"initial": {"search"}, "path": {path}}, user.ID, http.StatusCreated), &response))
+	require.NotEmpty(t, response.Draft)
+	require.Len(t, response.Available.Files, 50)
+	assert.Equal(t, files[102].Path, response.Available.Files[0].Path)
+	assert.Equal(t, 103, response.Available.Count)
+	assert.Equal(t, "103.00 KB", response.Available.Size)
+	assert.Equal(t, 3, response.Available.Pages)
+	assert.Equal(t, path+"/102/AO2D.root", files[0].Path, "the search changed the cached order")
+
+	route := "drafts/" + response.Draft
+	values := url.Values{"availablePage": {"99"}}
+	request("GET", route, values, other.ID, http.StatusNotFound)
+	assert.JSONEq(t, `{"drafts":[],"page":1,"hasNext":false}`, string(request("GET", "drafts", nil, other.ID, http.StatusOK)))
+	var listing struct {
+		Drafts []struct {
+			ID       string
+			EditedAt time.Time
+		}
+	}
+	require.NoError(t, json.Unmarshal(request("GET", "drafts", nil, user.ID, http.StatusOK), &listing))
+	require.Len(t, listing.Drafts, 1)
+	assert.Equal(t, response.Draft, listing.Drafts[0].ID)
+	assert.False(t, listing.Drafts[0].EditedAt.IsZero())
+	require.NoError(t, json.Unmarshal(request("GET", route, values, user.ID, http.StatusOK), &response))
+	require.Len(t, response.Available.Files, 3)
+	assert.Equal(t, 3, response.Available.Number)
+	assert.Equal(t, path+"/100/AO2D.root", response.Available.Files[0].Path)
+
+	values.Set("action", "select")
+	values.Set("file", "/outside/AO2D.root")
+	request("PATCH", route+"/selection", values, user.ID, http.StatusUnprocessableEntity)
+	values.Set("file", path+"/100/AO2D.root")
+	require.NoError(t, json.Unmarshal(request("PATCH", route+"/selection", values, user.ID, http.StatusOK), &response))
+	require.Len(t, response.Available.Files, 2)
+	assert.Equal(t, 102, response.Available.Count)
+	assert.Equal(t, "102.00 KB", response.Available.Size)
+	assert.Equal(t, []jalien.AODFile{files[2]}, response.Selected.Files)
+	assert.Equal(t, "1.00 KB", response.Selected.Size)
+
+	values.Set("action", "remove")
+	require.NoError(t, json.Unmarshal(request("PATCH", route+"/selection", values, user.ID, http.StatusOK), &response))
+	assert.Equal(t, 103, response.Available.Count)
+	assert.Empty(t, response.Selected.Files)
+	ut.JAliEn.AssertExpectations(t)
 }
 
 func TestTrainingDatasetHandler_FindAods_JAlienError(t *testing.T) {
@@ -623,7 +714,7 @@ func TestTrainingDatasetHandler_FindAods_JAlienError(t *testing.T) {
 	path := "/some/path"
 	ut.JAliEn.On("FindAODFiles", path).Return(nil, errors.New("cannot execute find command"))
 
-	req, err := http.NewRequest("GET", fmt.Sprintf("/training-datasets/find-aods?path=%s", path), nil)
+	req, err := http.NewRequest("POST", fmt.Sprintf("/training-datasets/drafts?initial=search&path=%s", path), nil)
 	assert.NoError(t, err)
 	HTMXReq(req)
 	rr := addSessionCookie(t, ut.Auth, req, user.ID)
@@ -645,7 +736,7 @@ func TestTrainingDatasetHandler_FindAods_JAlienUnreachable(t *testing.T) {
 	path := "/some/path"
 	ut.JAliEn.On("FindAODFiles", path).Return(nil, NewMockTimeoutError())
 
-	req, err := http.NewRequest("GET", fmt.Sprintf("/training-datasets/find-aods?path=%s", path), nil)
+	req, err := http.NewRequest("POST", fmt.Sprintf("/training-datasets/drafts?initial=search&path=%s", path), nil)
 	assert.NoError(t, err)
 	HTMXReq(req)
 	rr := addSessionCookie(t, ut.Auth, req, user.ID)
@@ -701,5 +792,5 @@ func TestTrainingDatasetHandler_ExploreDirectory_Unauthorized(t *testing.T) {
 }
 
 func TestTrainingDatasetHandler_FindAods_Unauthorized(t *testing.T) {
-	testUnauthorized(t, "GET", "/training-datasets/find-aods", nil)
+	testUnauthorized(t, "POST", "/training-datasets/drafts", nil)
 }
