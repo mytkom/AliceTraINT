@@ -121,6 +121,11 @@ func (h *TrainingTaskHandler) taskFilterSelect(filter string, field searchableSe
 	if err != nil {
 		return searchableSelectData{}, err
 	}
+	field.SearchURL = "/training-tasks/filter-choices/" + filter
+	return field.withChoices(choices), nil
+}
+
+func (field searchableSelectData) withChoices(choices []repository.TrainingTaskFilterChoice) searchableSelectData {
 	field.SelectedLabel = field.EmptyLabel
 	if field.Selected != 0 {
 		if len(choices) > 0 && choices[0].ID == field.Selected {
@@ -135,8 +140,7 @@ func (h *TrainingTaskHandler) taskFilterSelect(filter string, field searchableSe
 		}
 	}
 	field.Choices = choices
-	field.SearchURL = "/training-tasks/filter-choices/" + filter
-	return field, nil
+	return field
 }
 
 func (h *TrainingTaskHandler) Index(w http.ResponseWriter, r *http.Request) {

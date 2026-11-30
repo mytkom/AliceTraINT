@@ -159,6 +159,31 @@ function taskListInBrowser() {
   };
 }
 
+const datasetObserver = `
+if (location.pathname === "/training-datasets" || location.pathname.startsWith("/training-datasets/")) {
+  new MutationObserver((_, observer) => {
+    if (!document.querySelector('[data-dataset-row], [data-aod-run]')) return;
+    observer.disconnect();
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      window.firstDatasetFrameMs = performance.now();
+    }));
+  }).observe(document, {childList: true, subtree: true});
+}`;
+
+function datasetInBrowser() {
+  const nav = performance.getEntriesByType('navigation')[0];
+  const list = performance.getEntriesByType('resource')
+    .filter(entry => new URL(entry.name).pathname === '/training-datasets/list');
+  return {
+    rows: document.querySelectorAll('[data-dataset-row], [data-aod-run]').length,
+    documentElements: document.querySelectorAll('*').length,
+    listRequests: list.length,
+    listBodyBytes: list.reduce((sum, entry) => sum + entry.encodedBodySize, 0),
+    pageBodyBytes: nav.encodedBodySize,
+    firstDatasetFrameMs: window.firstDatasetFrameMs,
+  };
+}
+
 // Each navigation starts counting before the parser requests eager gallery images.
 const galleryObserver = `performance.setResourceTimingBufferSize(2000);
 new MutationObserver((_, observer) => {
@@ -209,6 +234,7 @@ try {
   await call('Network.setCacheDisabled', { cacheDisabled: true });
   await call('Page.addScriptToEvaluateOnNewDocument', { source: galleryObserver });
   await call('Page.addScriptToEvaluateOnNewDocument', { source: taskListObserver });
+  await call('Page.addScriptToEvaluateOnNewDocument', { source: datasetObserver });
 
   async function navigate(path) {
     const loaded = Promise.withResolvers();
@@ -239,6 +265,10 @@ try {
       .filter(a => a.textContent.startsWith('Fixture gallery ')).map(a => [a.textContent.trim(), a.pathname]))`);
     return Object.keys(links).length === 2 && links;
   }, 'gallery task links');
+  await navigate('/training-datasets?name=Run+paging+fixture');
+  const datasetDetailsPath = await until(
+    () => evaluate("document.querySelector('[data-dataset-row] a')?.pathname"), 'run paging fixture link',
+  );
   const samples = [];
   for (let rep = 1; rep <= repetitions; rep++) {
     for (const taskPage of [1, 2]) {
@@ -249,6 +279,25 @@ try {
         throw new Error(`Task list exceeded its bounds: ${JSON.stringify(metrics)}`);
       }
       samples.push({ rep, taskPage, matchingTasks: 1000, ...metrics });
+    }
+    for (const datasetPage of [1, 2]) {
+      await navigate(`/training-datasets?name=Paging+dataset+fixture&sort=oldest&page=${datasetPage}`);
+      await until(() => evaluate('window.firstDatasetFrameMs'), 'first dataset list frame');
+      const listMetrics = await evaluate(`(${datasetInBrowser})()`);
+      if (listMetrics.rows !== 25 || listMetrics.listRequests !== 1 ||
+          listMetrics.listBodyBytes >= 40000 || listMetrics.documentElements >= 500) {
+        throw new Error(`Dataset list exceeded its bounds: ${JSON.stringify(listMetrics)}`);
+      }
+      samples.push({ rep, datasetPage, matchingDatasets: 1000, ...listMetrics });
+
+      await navigate(`${datasetDetailsPath}?page=${datasetPage}`);
+      await until(() => evaluate('window.firstDatasetFrameMs'), 'first dataset detail frame');
+      const detailMetrics = await evaluate(`(${datasetInBrowser})()`);
+      if (detailMetrics.rows !== 50 || detailMetrics.listRequests !== 0 ||
+          detailMetrics.pageBodyBytes >= 55000 || detailMetrics.documentElements >= 400) {
+        throw new Error(`Dataset details exceeded their bounds: ${JSON.stringify(detailMetrics)}`);
+      }
+      samples.push({ rep, runPage: datasetPage, datasetFiles: 13355, ...detailMetrics });
     }
     for (const [available, path, subset] of [
       [10581, '/alice/sim/2024/LHC24f3/0', false],

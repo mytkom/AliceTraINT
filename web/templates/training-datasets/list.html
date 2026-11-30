@@ -1,27 +1,47 @@
 {{ define "training-datasets_list" }}
-{{ range .TrainingDatasets }}
-<div hx-target="this" hx-swap="outerHTML"
-    class="flex flex-wrap w-full items-center justify-between gap-3 bg-sky-50 dark:bg-sky-900 hover:bg-white dark:hover:bg-sky-800 rounded-lg py-3 px-4">
-    <a href="/training-datasets/{{ .ID }}" class="text-xl font-bold shrink-0">
-        {{ .Name }}
-    </a>
-    <div class="dataset-list-summary flex flex-wrap items-center gap-3 flex-1 min-w-0">
-        {{ range summarizeAODByPeriod .AODFiles }}
-        <span class="inline-flex items-center gap-2 px-2 py-1 rounded-md bg-sky-200 dark:bg-sky-600 text-sm whitespace-nowrap">
-            <span class="font-semibold">{{ .LHCPeriod }}</span>
-            <span>{{ .FileCount }} {{ if eq .FileCount 1 }}file{{ else }}files{{ end }}</span>
-            <span>{{ formatFileSizePretty .TotalSize }}</span>
-        </span>
-        {{ else }}
-        <span class="text-sm text-gray-600 dark:text-gray-300">No AOD files</span>
-        {{ end }}
-        <span class="text-sm text-gray-700 dark:text-gray-200 whitespace-nowrap">
-            by {{ .User.FirstName }} {{ .User.FamilyName }} ({{ .User.Username }})
-        </span>
-    </div>
-    <button class="bg-red-600 hover:bg-red-400 text-gray-50 rounded-lg text-lg font-bold py-1 px-2 shrink-0"
-        hx-delete="/training-datasets/{{.ID}}"
-        hx-confirm="Are you sure you want to remove {{ .Name }}?">Remove</button>
+{{ if .TrainingDatasets }}
+<div class="task-list-table" tabindex="0" role="region" aria-label="Training datasets table">
+    <table>
+        <thead>
+            <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Created by</th>
+                <th scope="col">Created at</th>
+                <th scope="col">Last update</th>
+                <th scope="col">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{ range .TrainingDatasets }}
+            <tr data-dataset-row>
+                <td><a class="task-name" href="/training-datasets/{{ .ID }}">{{ .Name }}</a></td>
+                <td>{{ .User.FirstName }} {{ .User.FamilyName }} ({{ .User.Username }})</td>
+                <td><time datetime="{{ .CreatedAt.Format "2006-01-02T15:04:05Z07:00" }}">{{ .CreatedAt.Format "02/01/2006 15:04 MST" }}</time></td>
+                <td><time datetime="{{ .UpdatedAt.Format "2006-01-02T15:04:05Z07:00" }}">{{ .UpdatedAt.Format "02/01/2006 15:04 MST" }}</time></td>
+                <td>
+                    {{ if eq .UserId $.UserID }}
+                    <button class="dataset-remove" hx-delete="/training-datasets/{{ .ID }}"
+                            hx-confirm="Are you sure you want to remove {{ .Name }}?">Remove</button>
+                    {{ end }}
+                </td>
+            </tr>
+            {{ end }}
+        </tbody>
+    </table>
 </div>
+{{ else }}
+<p class="task-list-notice" role="status">No training datasets to show.</p>
+{{ end }}
+{{ template "training-datasets_pager" .Pager }}
+{{ end }}
+
+{{ define "training-datasets_pager" }}
+{{ if or .First .Next }}
+<nav class="task-list-pagination" aria-label="{{ .Label }}">
+    <span>Page {{ .Page }}</span>
+    {{ if and .First (not .Previous) }}<a href="{{ .First }}">First page</a>{{ end }}
+    {{ if .Previous }}<a href="{{ .Previous }}" rel="prev">Previous</a>{{ end }}
+    {{ if .Next }}<a href="{{ .Next }}" rel="next">Next</a>{{ end }}
+</nav>
 {{ end }}
 {{ end }}

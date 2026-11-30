@@ -160,7 +160,7 @@ func (r *trainingTaskRepository) FilterChoices(filter, search string, selected u
 		taskColumn = ""
 	case "owner":
 		table, taskColumn = "users", "user_id"
-		label = "TRIM(first_name || ' ' || family_name || ' (' || username || ')')"
+		label = ownerFilterLabel
 	default:
 		return nil, fmt.Errorf("unknown training task filter %q", filter)
 	}
@@ -173,6 +173,12 @@ func (r *trainingTaskRepository) FilterChoices(filter, search string, selected u
 		db = db.Where(table + ".deleted_at IS NULL")
 	}
 
+	return listFilterChoices(db, label, search, selected)
+}
+
+const ownerFilterLabel = "TRIM(first_name || ' ' || family_name || ' (' || username || ')')"
+
+func listFilterChoices(db *gorm.DB, label, search string, selected uint) ([]TrainingTaskFilterChoice, error) {
 	choices := make([]TrainingTaskFilterChoice, 0)
 	if selected != 0 {
 		if err := db.Session(&gorm.Session{}).Where("id = ?", selected).Find(&choices).Error; err != nil {

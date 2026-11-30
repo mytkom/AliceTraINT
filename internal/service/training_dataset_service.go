@@ -12,6 +12,9 @@ import (
 )
 
 type ITrainingDatasetService interface {
+	List(query repository.TrainingDatasetListQuery) (repository.TrainingDatasetPage, error)
+	OwnerChoices(search string, selected uint) ([]repository.TrainingTaskFilterChoice, error)
+	Details(id uint, page int) (repository.TrainingDatasetDetails, error)
 	GetAll(loggedUserId uint, userScoped bool) ([]models.TrainingDataset, error)
 	GetByID(id uint) (*models.TrainingDataset, error)
 	Create(td *models.TrainingDataset) error
@@ -73,6 +76,33 @@ func (s *TrainingDatasetService) GetByID(id uint) (*models.TrainingDataset, erro
 	}
 
 	return td, nil
+}
+
+func (s *TrainingDatasetService) List(query repository.TrainingDatasetListQuery) (repository.TrainingDatasetPage, error) {
+	page, err := s.TrainingDataset.List(query)
+	if err != nil {
+		return page, InternalError("list training datasets", err)
+	}
+	return page, nil
+}
+
+func (s *TrainingDatasetService) OwnerChoices(search string, selected uint) ([]repository.TrainingTaskFilterChoice, error) {
+	choices, err := s.TrainingDataset.OwnerChoices(search, selected)
+	if err != nil {
+		return nil, InternalError("find training dataset owners", err)
+	}
+	return choices, nil
+}
+
+func (s *TrainingDatasetService) Details(id uint, page int) (repository.TrainingDatasetDetails, error) {
+	details, err := s.TrainingDataset.Details(id, page)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return details, errDatasetNotFound
+	}
+	if err != nil {
+		return details, InternalError("get training dataset details", err)
+	}
+	return details, nil
 }
 
 func (s *TrainingDatasetService) Create(td *models.TrainingDataset) error {
