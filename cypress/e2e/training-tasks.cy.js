@@ -282,6 +282,11 @@ describe('Training Tasks Management', () => {
                 .should('have.css', 'background-color', 'rgb(32, 61, 57)');
             cy.document().then(doc => {
                 expect(doc.documentElement.scrollWidth).to.be.at.most(doc.body.clientWidth);
+                const list = doc.querySelector('.task-list').getBoundingClientRect();
+                const brand = doc.querySelector('.app-brand').getBoundingClientRect();
+                const tools = doc.querySelector('.app-tools').getBoundingClientRect();
+                expect(list.left).to.be.closeTo(brand.left, 1);
+                expect(list.right).to.be.closeTo(tools.right, 1);
             });
         });
     }

@@ -190,7 +190,7 @@ html:has(> .app-shell) {
 .task-list {
     display: grid;
     gap: 15px;
-    margin: 14px 12px 24px;
+    margin-block: 14px 24px;
     font-size: 1rem;
     font-weight: 400;
 }
@@ -612,10 +612,6 @@ html:has(> .app-shell) {
 
     #menu-button {
         display: inline-flex;
-    }
-
-    .task-list {
-        margin-inline: 4px;
     }
 
     .task-list-panel {
