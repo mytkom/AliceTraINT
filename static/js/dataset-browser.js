@@ -1,35 +1,51 @@
 (() => {
     const tree = document.getElementById('file-tree');
     const randomPanel = document.getElementById('random-panel');
-    const findPanel = document.getElementById('find-panel');
+    const randomToggle = document.getElementById('switch-to-random-button');
+    const directoryToggle = document.getElementById('dataset-directory-toggle');
+    const directoryPath = document.getElementById('dataset-directory-path');
+    const panes = document.querySelector('.dataset-browser-panes');
+    const tabs = panes.querySelectorAll('[data-pane]');
     const randomForm = document.getElementById('random-subset-form');
     const findForm = document.getElementById('find-aods-form');
-    const randomPath = document.getElementById('path-random');
     const findPath = document.getElementById('path-find');
     const draft = document.getElementById('dataset-browser-draft');
     const errors = document.getElementById('errors');
-    const overlay = document.getElementById('file-list-overlay');
     const rowTemplate = document.getElementById('dataset-file-row');
     const submitForm = document.getElementById('submit-dataset-form');
-    const selectedPane = document.getElementById('selected-pane');
     const available = makePane('available', 'file-list', 'select');
     const selected = makePane('selected', 'selected-files', 'remove');
     let busy = false;
     let submitting = false;
 
-    function setDatasetPath(path) {
-        randomPath.value = findPath.value = path.trim();
+    function setDirectoryExpanded(expanded) {
+        directoryToggle.setAttribute('aria-expanded', expanded);
     }
-    window.setDatasetPath = setDatasetPath;
+
+    directoryToggle.addEventListener('click', () => {
+        setDirectoryExpanded(directoryToggle.getAttribute('aria-expanded') === 'false');
+    });
     tree.addEventListener('htmx:afterSwap', event => {
-        if (event.detail.target === tree) {
-            setDatasetPath(document.getElementById('tree-current-path').textContent);
+        if (event.detail.target !== tree) return;
+        const path = document.getElementById('tree-current-path')?.textContent.trim();
+        if (!path) return;
+        const previousPath = directoryPath.textContent;
+        directoryPath.textContent = findPath.value = path;
+        if (path !== previousPath && !tree.querySelector('.dataset-directory-list')) {
+            setDirectoryExpanded(false);
+            if (directoryToggle.offsetWidth) directoryToggle.focus({ preventScroll: true });
         }
     });
 
-    function showFindPanel(show) {
-        randomPanel.classList.toggle('hidden', show);
-        findPanel.classList.toggle('hidden', !show);
+    function showPane(name) {
+        panes.dataset.activePane = name;
+        for (const tab of tabs) tab.setAttribute('aria-pressed', tab.dataset.pane === name);
+    }
+    for (const tab of tabs) tab.addEventListener('click', () => showPane(tab.dataset.pane));
+
+    function showRandomPanel(show) {
+        randomPanel.hidden = !show;
+        randomToggle.setAttribute('aria-expanded', show);
     }
 
     function makePane(name, listId, action) {
@@ -109,9 +125,7 @@
         if (busy || submitting) return;
         busy = true;
         errors.textContent = '';
-        findPanel.setAttribute('aria-busy', 'true');
-        selectedPane.setAttribute('aria-busy', 'true');
-        if (route !== 'file-browser') overlay.classList.add('htmx-request');
+        panes.setAttribute('aria-busy', 'true');
         try {
             const response = await fetch(route, {
                 method: 'POST',
@@ -129,33 +143,28 @@
             draft.value = result.draft;
             available.render(result.available, result.path, route !== 'file-browser');
             selected.render(result.selected, '', route === 'select-random-aods');
-            if (route !== 'file-browser') setDatasetPath(result.path);
+            tabs[1].textContent = `Selected (${selected.count.toLocaleString()})`;
+            if (route !== 'file-browser') {
+                findPath.value = result.path;
+                setDirectoryExpanded(false);
+                showPane('available');
+            }
             if (route === 'select-random-aods') {
-                showFindPanel(true);
-                findPath.focus({ preventScroll: true });
+                showRandomPanel(false);
+                randomToggle.focus({ preventScroll: true });
             }
         } catch (error) {
             errors.textContent = error.message || 'Could not load files. Try again.';
         } finally {
             busy = false;
-            overlay.classList.remove('htmx-request');
-            findPanel.setAttribute('aria-busy', 'false');
-            selectedPane.setAttribute('aria-busy', 'false');
+            panes.setAttribute('aria-busy', 'false');
         }
     }
 
-    document.getElementById('switch-to-find-button').addEventListener('click', () => {
+    randomToggle.addEventListener('click', () => {
         if (busy || submitting) return;
-        findPath.value = randomPath.value;
-        showFindPanel(true);
-        findPath.focus({ preventScroll: true });
-        if (findPath.value.trim()) findForm.requestSubmit();
-    });
-    document.getElementById('switch-to-random-button').addEventListener('click', () => {
-        if (busy || submitting) return;
-        randomPath.value = findPath.value;
-        showFindPanel(false);
-        randomPath.focus({ preventScroll: true });
+        showRandomPanel(randomPanel.hidden);
+        if (!randomPanel.hidden) randomForm.elements.runCount.focus();
     });
     findForm.addEventListener('submit', event => {
         event.preventDefault();
@@ -163,9 +172,9 @@
     });
     randomForm.addEventListener('submit', event => {
         event.preventDefault();
-        if (busy || submitting) return;
+        if (busy || submitting || !findPath.reportValidity()) return;
         if (selected.count && !confirm('You already have files in Selected files. The random subset will replace them. Do you want to continue?')) return;
-        update('select-random-aods', Object.fromEntries(new FormData(randomForm)));
+        update('select-random-aods', { ...Object.fromEntries(new FormData(randomForm)), path: findPath.value });
     });
     submitForm.addEventListener('htmx:beforeRequest', event => {
         if (busy || submitting) {
@@ -175,5 +184,8 @@
         errors.textContent = '';
         submitting = true;
     });
-    submitForm.addEventListener('htmx:afterRequest', () => { submitting = false; });
+    submitForm.addEventListener('htmx:afterRequest', event => {
+        submitting = false;
+        if (event.detail.xhr.status >= 400 && errors.textContent) errors.scrollIntoView({ block: 'nearest' });
+    });
 })();

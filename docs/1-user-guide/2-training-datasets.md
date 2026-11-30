@@ -2,13 +2,13 @@
 
 A training dataset is a named list of simulated AOD files that training tasks use as input. The list is fixed once submitted, so the files behind every trained model stay known.
 
-To create a dataset, open **Datasets** and click **Create Training Dataset**. In the directory list on the left, open a production or one of its runs, for example `/alice/sim/2024/LHC24d1/`. Both ways of choosing files below search that directory.
+To create a dataset, open **Datasets** and click **Create Training Dataset**. Open a production or one of its runs under **Directories**, or enter the directory in **Search path**. Both ways of choosing files below use that path.
 
 ## Selecting files across runs
 
-Use **Choose random subset** on the right when the dataset should cover several runs. Enter the settings below and click **Select Random Subset**.
+Click **Random subset** next to **Find AO2Ds** when the dataset should cover several runs. Enter the settings below and click **Select Random Subset**.
 
-![Choose random subset with Run count 3 and Files per run 2 for the production LHC26e9](/docs/static/1-user-guide/2-training-datasets/random-subset.png)
+![Random subset settings with 6 runs and 1,000 files per run](/docs/static/1-user-guide/2-training-datasets/random-subset.png)
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -20,9 +20,9 @@ Runs and files are chosen at even intervals, so the same settings always give th
 
 ## Choosing individual files
 
-Click **Find AO2Ds** to search below the open directory. You can also enter a path and click **Search**. Each row shows the period, run number, file number and size.
+Click **Find AO2Ds** to search below the chosen path. Each row shows the period, run number, file number and size.
 
-Click a file to select it. To remove a file, click it under **Selected files**. Selected files are hidden from the available list. Both lists show up to 50 files per page. Use **Previous** and **Next** to browse them. The counts and sizes cover all pages. Your selection is kept when you search another directory, so one dataset can combine several productions.
+Click a row marked **+** under **Available files** to select it. To remove a file, click its row marked **−** under **Selected files**. On a narrow screen, use the **Available** and **Selected** tabs to switch lists. Selected files are hidden from the available list. Both lists show up to 50 files per page. Use **Previous** and **Next** to browse them. The counts and sizes cover all pages. Your selection is kept when you search another directory, so one dataset can combine several productions.
 
 ![New dataset page showing page 2 of available and selected files](/docs/static/1-user-guide/2-training-datasets/files-selected.png)
 

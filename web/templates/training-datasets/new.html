@@ -1,126 +1,78 @@
 {{ define "training-datasets_new" }}
 {{ template "header" . }}
-<div class="flex gap-3 py-5 min-h-96 max-h-full w-full flex-col lg:flex-row">
-    <div
-        class="relative lg:w-1/2 w-full border-dotted rounded-md shadow-md dark:shadow-none overflow-hidden bg-sky-50 dark:bg-sky-800">
-        <div class="flex flex-col max-h-96 min-h-96" id="file-tree" hx-trigger="load" hx-get="explore-directory"
-            hx-vals='{"path":"/alice/sim/"}' hx-indicator="#file-tree-overlay">
-        </div>
-        <div id="file-tree-overlay" class="display-htmx-indicator absolute inset-0 bg-sky-200 opacity-50 z-10">
-            <div class="h-full flex justify-center items-center">
-                <img class="size-14 lg:size-20" src="/static/img/spinner.svg" />
-            </div>
-        </div>
-    </div>
-    <div
-        class="relative lg:w-1/2 w-full border-dotted rounded-md shadow-md dark:shadow-none overflow-hidden bg-sky-50 dark:bg-sky-800">
-        
-        <div id="random-panel" class="flex flex-col max-h-96 min-h-96 bg-white dark:bg-sky-700 p-3 gap-3">
-            <h2 class="text-2xl font-bold tracking-tight">Choose random subset</h2>
-            <form id="random-subset-form"
-                  class="flex flex-col gap-3"
-                  action="select-random-aods" method="post">
-                <div class="flex items-center gap-3">
-                    <label for="path-random">Path:</label>
-                    <input class="bg-white border-sky-900 text-gray-800 rounded-lg flex-grow min-w-0 text-sm py-1 px-2"
-                        placeholder="ex. /alice/sim/2024/LHC24f3/0/523397" type="text" id="path-random" name="path" required>
-                </div>
-                <div class="grid grid-cols-3 gap-3 items-end">
-                    <div class="flex flex-col w-full">
-                        <label for="runCount">Run count</label>
-                        <input type="number"
-                               id="runCount"
-                               name="runCount"
-                               min="1"
-                               value="10"
-                               class="w-full bg-white border-sky-900 text-gray-800 rounded-lg text-sm py-1 px-2" />
-                    </div>
-                    <div class="flex flex-col w-full">
-                        <label for="filesPerRun">Files per run</label>
-                        <input type="number"
-                               id="filesPerRun"
-                               name="filesPerRun"
-                               min="1"
-                               value="5"
-                               class="w-full bg-white border-sky-900 text-gray-800 rounded-lg text-sm py-1 px-2" />
-                    </div>
-                    <div class="flex flex-col w-full">
-                        <label for="minFileSizeMB">Min file size [MB]</label>
-                        <input type="number"
-                               id="minFileSizeMB"
-                               name="minFileSizeMB"
-                               min="0"
-                               value="2048"
-                               class="w-full bg-white border-sky-900 text-gray-800 rounded-lg text-sm py-1 px-2" />
-                    </div>
-                </div>
-                <button class="self-end bg-sky-900 hover:bg-sky-800 text-gray-50 rounded-lg font-bold py-1 px-2 whitespace-nowrap shrink-0"
-                    type="submit">Select Random Subset</button>
-            </form>
-            <div class="flex justify-end items-center gap-2">
-                <span>or</span>
-                <button id="switch-to-find-button"
-                    class="bg-sky-900 hover:bg-sky-800 text-gray-50 rounded-lg font-bold py-1 px-2 whitespace-nowrap"
-                    type="button">Find AO2Ds</button>
-            </div>
-        </div>
+<div class="dataset-browser" hx-ext="response-targets">
+    <h1>Create training dataset</h1>
 
-        <div id="find-panel" class="hidden flex flex-col max-h-96 min-h-96">
-            <form id="find-aods-form"
-                class="flex content-stretch bg-white dark:bg-sky-700 justify-end gap-2 items-center p-3"
-                action="find-aods" method="post">
-                <label for="path-find">Path:</label>
-                <input class="bg-white border-sky-900 text-gray-800 rounded-lg flex-grow min-w-0 text-sm py-1 px-2"
-                    placeholder="ex. /alice/sim/2024/LHC24f3/0/523397" type="text" id="path-find" name="path" required>
-                <button class="bg-sky-900 hover:bg-sky-800 text-gray-50 rounded-lg font-bold py-1 px-2"
-                    type="submit">Search</button>
-            </form>
-            <div class="bg-white dark:bg-sky-700 border-b-2 border-dotted p-3">
-                <div class="flex justify-end items-center gap-2">
-                    <span>or</span>
-                    <button id="switch-to-random-button"
-                        class="bg-sky-900 hover:bg-sky-800 text-gray-50 rounded-lg font-bold py-1 px-2 whitespace-nowrap"
-                        type="button">Get Random Subset</button>
-                </div>
+    <div class="dataset-browser-tools">
+        <form id="find-aods-form" class="dataset-browser-search" action="find-aods" method="post">
+            <div class="dataset-browser-field">
+                <label for="path-find">Search path</label>
+                <input type="text" id="path-find" name="path" placeholder="/alice/sim/" required>
             </div>
-            <section id="available-pane" aria-label="Available files" class="dataset-file-pane flex flex-col min-h-0 flex-grow">
-                <p id="available-summary" role="status" class="dataset-file-summary">Search a directory to see available files.</p>
-                <ul id="file-list" class="dataset-file-list flex-grow" aria-label="Available files"></ul>
-                {{ template "training-datasets_browser-pager" "available" }}
-            </section>
-        </div>
+            <button id="switch-to-find-button" class="dataset-browser-primary" type="submit">Find AO2Ds</button>
+            <button id="switch-to-random-button" type="button" aria-controls="random-panel" aria-expanded="false">Random subset</button>
+        </form>
 
-        <div id="file-list-overlay" class="display-htmx-indicator absolute inset-0 bg-sky-200 opacity-50 z-10">
-            <div class="h-full flex justify-center items-center">
-                <img class="size-14 lg:size-20" src="/static/img/spinner.svg" />
-            </div>
+        <div id="random-panel" hidden>
+            <form id="random-subset-form" action="select-random-aods" method="post">
+                <div class="dataset-browser-field">
+                    <label for="runCount">Run count</label>
+                    <input type="number" id="runCount" name="runCount" min="1" value="10" required>
+                </div>
+                <div class="dataset-browser-field">
+                    <label for="filesPerRun">Files per run</label>
+                    <input type="number" id="filesPerRun" name="filesPerRun" min="1" value="5" required>
+                </div>
+                <div class="dataset-browser-field">
+                    <label for="minFileSizeMB">Min file size (MB)</label>
+                    <input type="number" id="minFileSizeMB" name="minFileSizeMB" min="0" value="2048" required>
+                </div>
+                <button class="dataset-browser-primary" type="submit">Select Random Subset</button>
+            </form>
         </div>
+        <div id="errors" role="alert"></div>
     </div>
 
-</div>
+    <div class="dataset-browser-panes" data-active-pane="available">
+        <section class="dataset-file-pane dataset-directory" aria-labelledby="dataset-directory-heading">
+            <h2 id="dataset-directory-heading">Directories</h2>
+            <button id="dataset-directory-toggle" type="button" aria-controls="file-tree" aria-expanded="true">
+                <span>Directories</span>
+                <span id="dataset-directory-path">/alice/sim/</span>
+            </button>
+            <div id="file-tree" hx-trigger="load" hx-get="explore-directory"
+                hx-vals='{"path":"/alice/sim/"}' hx-indicator="closest section">
+            </div>
+        </section>
 
-<div class="flex flex-col gap-5 items-center" hx-ext="response-targets">
-    <h1 class="text-3xl">Create training Dataset</h1>
-    <form id="submit-dataset-form"
-          hx-target-4*="#errors"
-          hx-target-5*="#errors"
-          hx-post="/training-datasets"
-          hx-ext="json-enc"
-          class="grid grid-cols-1 lg:grid-cols-2 items-start auto-rows-auto gap-3 w-full p-2">
-        <div class="text-lg text-red-600 col-span-1 lg:col-span-2 text-center w-full" id="errors" role="alert"></div>
-        <label class="justify-self-start lg:justify-self-end text-lg self-center" for="train-dataset-name">Training dataset name:</label>
-        <input type="text" class="bg-white border-sky-900 text-gray-800 rounded-lg text-lg py-1 px-2"
-            name="name" id="train-dataset-name" required />
-        <h2 id="selected-heading" class="justify-self-start lg:justify-self-end text-lg self-start">Selected files:</h2>
-        <section id="selected-pane" aria-labelledby="selected-heading" class="dataset-file-pane rounded-lg">
+        <div class="dataset-browser-tabs" role="group" aria-label="File list">
+            <button type="button" data-pane="available" aria-controls="available-pane" aria-pressed="true">Available</button>
+            <button type="button" data-pane="selected" aria-controls="selected-pane" aria-pressed="false">Selected (0)</button>
+        </div>
+
+        <section id="available-pane" class="dataset-file-pane" aria-labelledby="available-heading">
+            <h2 id="available-heading">Available files</h2>
+            <p id="available-summary" role="status" class="dataset-file-summary">Search a directory to see available files.</p>
+            <ul id="file-list" class="dataset-file-list" aria-labelledby="available-heading"></ul>
+            {{ template "training-datasets_browser-pager" "available" }}
+        </section>
+
+        <section id="selected-pane" class="dataset-file-pane" aria-labelledby="selected-heading">
+            <h2 id="selected-heading">Selected files</h2>
             <p id="selected-summary" role="status" class="dataset-file-summary">0 files · 0 bytes</p>
             <ul id="selected-files" class="dataset-file-list" aria-labelledby="selected-heading"></ul>
             {{ template "training-datasets_browser-pager" "selected" }}
         </section>
-        <input type="hidden" name="Draft" id="dataset-browser-draft" />
-        <button
-            class="col-span-1 lg:col-span-2 justify-self-end bg-sky-900 hover:bg-sky-800 text-gray-50 rounded-lg font-bold py-1 px-2 text-lg"
-            type="submit">Submit</button>
+    </div>
+
+    <form id="submit-dataset-form" class="dataset-browser-tools dataset-browser-save"
+          hx-target-4*="#errors" hx-target-5*="#errors" hx-post="/training-datasets" hx-ext="json-enc">
+        <div class="dataset-browser-field">
+            <label for="train-dataset-name">Training dataset name</label>
+            <input type="text" name="name" id="train-dataset-name" required>
+        </div>
+        <input type="hidden" name="Draft" id="dataset-browser-draft">
+        <button class="dataset-browser-primary" type="submit">Submit</button>
     </form>
 </div>
 

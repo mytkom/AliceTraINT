@@ -62,7 +62,7 @@ describe('Training Dataset Management', () => {
         cy.contains('main a', 'Create Training Dataset').click();
 
         cy.contains('#file-tree button', '10,581 AODs').click();
-        cy.get('#path-random').should('have.value', '/alice/sim/2024/LHC24f3/0');
+        cy.get('#path-find').should('have.value', '/alice/sim/2024/LHC24f3/0');
         cy.get('#switch-to-find-button').click();
         assertBoundedResponse('@findAods');
         cy.get('#available-summary').should('contain.text', '10,581 files · 28.87 TB');
@@ -76,7 +76,7 @@ describe('Training Dataset Management', () => {
         cy.get(selected).should('have.length', 1).and('contain.text', 'LHC24f3-523397-50');
 
         cy.get('#path-find').clear().type('/alice/sim/2025/LHC25h3c/0');
-        cy.contains('#find-aods-form button', 'Search').click();
+        cy.get('#switch-to-find-button').click();
         assertBoundedResponse('@findAods');
         cy.get('#available-summary').should('contain.text', '13,355 files · 36.44 TB');
         cy.get(available).should('have.length', 50).first().find('button').click();
@@ -134,6 +134,25 @@ describe('Training Dataset Management', () => {
         cy.get('[data-aod-run]').should('have.length', 6).each(run => {
             expect(run.text()).to.contain('1000 files');
         });
+    });
+
+    it('switches file panes and collapses the directory list on mobile', () => {
+        cy.viewport(390, 700);
+        cy.contains('main a', 'Create Training Dataset').click();
+        cy.contains('#file-tree button', 'Small fixture run').click();
+        cy.get('#dataset-directory-toggle').should('have.attr', 'aria-expanded', 'false');
+        cy.get('#file-tree').should('not.be.visible');
+        cy.get('#switch-to-find-button').click();
+        cy.get('#file-list button').first().click();
+        cy.contains('.dataset-browser-tabs button', 'Selected (1)').click();
+        cy.get('#available-pane').should('not.be.visible');
+        cy.get('#selected-pane').should('be.visible');
+        cy.get('#selected-files button').click();
+        cy.contains('.dataset-browser-tabs button', 'Selected (0)').should('have.attr', 'aria-pressed', 'true');
+        cy.contains('.dataset-browser-tabs button', 'Available').click();
+        cy.get('#file-list li').should('have.length', 8);
+        cy.get('#dataset-directory-toggle').click();
+        cy.get('#file-tree').should('be.visible');
     });
 
     it('applies list filters in SQL and restores the view through navigation', () => {

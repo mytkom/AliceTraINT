@@ -110,7 +110,7 @@ async function whenSettledInBrowser(path, subset) {
   const start = performance.now();
 
   if (subset) {
-    document.getElementById('path-random').value = path;
+    document.getElementById('switch-to-random-button').click();
     document.getElementById('runCount').value = 6;
     document.getElementById('filesPerRun').value = 1000;
     document.getElementById('minFileSizeMB').value = 0;
