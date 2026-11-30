@@ -598,14 +598,14 @@ func TestTrainingDatasetHandler_FindAods_Success(t *testing.T) {
 		},
 	}, nil)
 
-	req, err := http.NewRequest("POST", fmt.Sprintf("/training-datasets/find-aods?path=%s", path), nil)
+	req, err := http.NewRequest("POST", fmt.Sprintf("/training-datasets/drafts?initial=search&path=%s", path), nil)
 	assert.NoError(t, err)
 	HTMXReq(req)
 	rr := addSessionCookie(t, ut.Auth, req, user.ID)
 
 	ut.Router.ServeHTTP(rr, req)
 
-	assert.Equal(t, http.StatusOK, rr.Code)
+	assert.Equal(t, http.StatusCreated, rr.Code)
 	responseBody := rr.Body.String()
 	assert.Contains(t, responseBody, "LHC24b1b")
 	assert.Contains(t, responseBody, "567454")
@@ -629,11 +629,19 @@ func TestTrainingDatasetHandler_BrowserPagesReuseSearch(t *testing.T) {
 	}
 	ut.JAliEn.On("FindAODFiles", path).Return(files, nil).Once()
 
-	request := func(route string, values url.Values, owner uint, status int) []byte {
+	request := func(method, route string, values url.Values, owner uint, status int) []byte {
 		t.Helper()
-		req, err := http.NewRequest("POST", "/training-datasets/"+route, strings.NewReader(values.Encode()))
+		var body []byte
+		if method == "PATCH" {
+			var err error
+			body, err = json.Marshal(map[string]string{"action": values.Get("action"), "file": values.Get("file")})
+			require.NoError(t, err)
+		}
+		req, err := http.NewRequest(method, "/training-datasets/"+route+"?"+values.Encode(), bytes.NewReader(body))
 		require.NoError(t, err)
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if method == "PATCH" {
+			req.Header.Set("Content-Type", "application/json")
+		}
 		HTMXReq(req)
 		rr := addSessionCookie(t, ut.Auth, req, owner)
 		ut.Router.ServeHTTP(rr, req)
@@ -650,7 +658,7 @@ func TestTrainingDatasetHandler_BrowserPagesReuseSearch(t *testing.T) {
 		Draft               string
 		Available, Selected page
 	}
-	require.NoError(t, json.Unmarshal(request("find-aods", url.Values{"path": {path}}, user.ID, http.StatusOK), &response))
+	require.NoError(t, json.Unmarshal(request("POST", "drafts", url.Values{"initial": {"search"}, "path": {path}}, user.ID, http.StatusCreated), &response))
 	require.NotEmpty(t, response.Draft)
 	require.Len(t, response.Available.Files, 50)
 	assert.Equal(t, files[102].Path, response.Available.Files[0].Path)
@@ -659,18 +667,30 @@ func TestTrainingDatasetHandler_BrowserPagesReuseSearch(t *testing.T) {
 	assert.Equal(t, 3, response.Available.Pages)
 	assert.Equal(t, path+"/102/AO2D.root", files[0].Path, "the search changed the cached order")
 
-	values := url.Values{"draft": {response.Draft}, "action": {"page"}, "availablePage": {"99"}}
-	request("file-browser", values, other.ID, http.StatusConflict)
-	require.NoError(t, json.Unmarshal(request("file-browser", values, user.ID, http.StatusOK), &response))
+	route := "drafts/" + response.Draft
+	values := url.Values{"availablePage": {"99"}}
+	request("GET", route, values, other.ID, http.StatusNotFound)
+	assert.JSONEq(t, `{"drafts":[],"page":1,"hasNext":false}`, string(request("GET", "drafts", nil, other.ID, http.StatusOK)))
+	var listing struct {
+		Drafts []struct {
+			ID       string
+			EditedAt time.Time
+		}
+	}
+	require.NoError(t, json.Unmarshal(request("GET", "drafts", nil, user.ID, http.StatusOK), &listing))
+	require.Len(t, listing.Drafts, 1)
+	assert.Equal(t, response.Draft, listing.Drafts[0].ID)
+	assert.False(t, listing.Drafts[0].EditedAt.IsZero())
+	require.NoError(t, json.Unmarshal(request("GET", route, values, user.ID, http.StatusOK), &response))
 	require.Len(t, response.Available.Files, 3)
 	assert.Equal(t, 3, response.Available.Number)
 	assert.Equal(t, path+"/100/AO2D.root", response.Available.Files[0].Path)
 
 	values.Set("action", "select")
 	values.Set("file", "/outside/AO2D.root")
-	request("file-browser", values, user.ID, http.StatusUnprocessableEntity)
+	request("PATCH", route+"/selection", values, user.ID, http.StatusUnprocessableEntity)
 	values.Set("file", path+"/100/AO2D.root")
-	require.NoError(t, json.Unmarshal(request("file-browser", values, user.ID, http.StatusOK), &response))
+	require.NoError(t, json.Unmarshal(request("PATCH", route+"/selection", values, user.ID, http.StatusOK), &response))
 	require.Len(t, response.Available.Files, 2)
 	assert.Equal(t, 102, response.Available.Count)
 	assert.Equal(t, "102.00 KB", response.Available.Size)
@@ -678,7 +698,7 @@ func TestTrainingDatasetHandler_BrowserPagesReuseSearch(t *testing.T) {
 	assert.Equal(t, "1.00 KB", response.Selected.Size)
 
 	values.Set("action", "remove")
-	require.NoError(t, json.Unmarshal(request("file-browser", values, user.ID, http.StatusOK), &response))
+	require.NoError(t, json.Unmarshal(request("PATCH", route+"/selection", values, user.ID, http.StatusOK), &response))
 	assert.Equal(t, 103, response.Available.Count)
 	assert.Empty(t, response.Selected.Files)
 	ut.JAliEn.AssertExpectations(t)
@@ -694,7 +714,7 @@ func TestTrainingDatasetHandler_FindAods_JAlienError(t *testing.T) {
 	path := "/some/path"
 	ut.JAliEn.On("FindAODFiles", path).Return(nil, errors.New("cannot execute find command"))
 
-	req, err := http.NewRequest("POST", fmt.Sprintf("/training-datasets/find-aods?path=%s", path), nil)
+	req, err := http.NewRequest("POST", fmt.Sprintf("/training-datasets/drafts?initial=search&path=%s", path), nil)
 	assert.NoError(t, err)
 	HTMXReq(req)
 	rr := addSessionCookie(t, ut.Auth, req, user.ID)
@@ -716,7 +736,7 @@ func TestTrainingDatasetHandler_FindAods_JAlienUnreachable(t *testing.T) {
 	path := "/some/path"
 	ut.JAliEn.On("FindAODFiles", path).Return(nil, NewMockTimeoutError())
 
-	req, err := http.NewRequest("POST", fmt.Sprintf("/training-datasets/find-aods?path=%s", path), nil)
+	req, err := http.NewRequest("POST", fmt.Sprintf("/training-datasets/drafts?initial=search&path=%s", path), nil)
 	assert.NoError(t, err)
 	HTMXReq(req)
 	rr := addSessionCookie(t, ut.Auth, req, user.ID)
@@ -772,5 +792,5 @@ func TestTrainingDatasetHandler_ExploreDirectory_Unauthorized(t *testing.T) {
 }
 
 func TestTrainingDatasetHandler_FindAods_Unauthorized(t *testing.T) {
-	testUnauthorized(t, "POST", "/training-datasets/find-aods", nil)
+	testUnauthorized(t, "POST", "/training-datasets/drafts", nil)
 }

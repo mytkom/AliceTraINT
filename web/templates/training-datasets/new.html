@@ -4,7 +4,7 @@
     <h1>Create training dataset</h1>
 
     <div class="dataset-browser-tools">
-        <form id="find-aods-form" class="dataset-browser-search" action="find-aods" method="post">
+        <form id="find-aods-form" class="dataset-browser-search" action="drafts" method="post">
             <div class="dataset-browser-field">
                 <label for="path-find">Search path</label>
                 <input type="text" id="path-find" name="path" placeholder="/alice/sim/" required>
@@ -14,7 +14,7 @@
         </form>
 
         <div id="random-panel" hidden>
-            <form id="random-subset-form" action="select-random-aods" method="post">
+            <form id="random-subset-form" action="drafts" method="post">
                 <div class="dataset-browser-field">
                     <label for="runCount">Run count</label>
                     <input type="number" id="runCount" name="runCount" min="1" value="10" required>
@@ -31,6 +31,7 @@
             </form>
         </div>
         <div id="errors" role="alert"></div>
+        <a id="dataset-draft-start-fresh" href="/training-datasets/new" hidden>Start a new dataset</a>
     </div>
 
     <div class="dataset-browser-panes" data-active-pane="available">

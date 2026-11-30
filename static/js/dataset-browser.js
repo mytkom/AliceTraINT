@@ -11,6 +11,10 @@
     const findPath = document.getElementById('path-find');
     const draft = document.getElementById('dataset-browser-draft');
     const errors = document.getElementById('errors');
+    const startFresh = document.getElementById('dataset-draft-start-fresh');
+    const draftsURL = '/training-datasets/drafts';
+    const pageURL = new URL(window.location.href);
+    const resumeID = pageURL.searchParams.get('draft');
     const rowTemplate = document.getElementById('dataset-file-row');
     const submitForm = document.getElementById('submit-dataset-form');
     const available = makePane('available', 'file-list', 'select');
@@ -30,7 +34,8 @@
         const path = document.getElementById('tree-current-path')?.textContent.trim();
         if (!path) return;
         const previousPath = directoryPath.textContent;
-        directoryPath.textContent = findPath.value = path;
+        directoryPath.textContent = path;
+        if (path !== previousPath || (!resumeID && !findPath.value)) findPath.value = path;
         if (path !== previousPath && !tree.querySelector('.dataset-directory-list')) {
             setDirectoryExpanded(false);
             if (directoryToggle.offsetWidth) directoryToggle.focus({ preventScroll: true });
@@ -60,11 +65,11 @@
 
         pager.addEventListener('click', event => {
             const button = event.target.closest('button[data-step]');
-            if (button) update('file-browser', { action: 'page', [name + 'Page']: pane.number + Number(button.dataset.step) });
+            if (button) update('read', { [name + 'Page']: pane.number + Number(button.dataset.step) });
         });
         list.addEventListener('click', event => {
             const button = event.target.closest('.dataset-file-row');
-            if (button) update('file-browser', { action, file: button.parentElement.dataset.path });
+            if (button) update('edit', { action, file: button.parentElement.dataset.path });
         });
 
         pane.render = (page, path, resetScroll) => {
@@ -121,35 +126,59 @@
         return `${unit ? bytes.toFixed(2) : bytes} ${units[unit]}`;
     }
 
-    async function update(route, values) {
-        if (busy || submitting) return;
+    function draftRequest(operation, values) {
+        const id = draft.value || resumeID;
+        const url = new URL(id ? draftsURL + '/' + encodeURIComponent(id) : draftsURL, location.origin);
+        const pages = { availablePage: available.number, selectedPage: selected.number };
+        const headers = { 'HX-Request': 'true' };
+        if (operation === 'read') {
+            url.search = new URLSearchParams({ ...pages, ...values });
+            return [url, { headers }];
+        }
+        if (operation === 'edit') {
+            url.pathname += '/selection';
+            url.search = new URLSearchParams(pages);
+            headers['Content-Type'] = 'application/json';
+            return [url, { method: 'PATCH', headers, body: JSON.stringify(values) }];
+        }
+        const body = new URLSearchParams({ ...pages, ...values });
+        if (id) {
+            url.pathname += operation === 'search' ? '/search' : '/selection';
+            return [url, { method: 'PUT', headers, body }];
+        }
+        body.set('initial', operation);
+        return [url, { method: 'POST', headers, body }];
+    }
+
+    async function update(operation, values = {}) {
+        if (busy || submitting || !startFresh.hidden) return;
         busy = true;
         errors.textContent = '';
         panes.setAttribute('aria-busy', 'true');
+        const resuming = operation === 'read' && !draft.value;
         try {
-            const response = await fetch(route, {
-                method: 'POST',
-                headers: { 'HX-Request': 'true' },
-                body: new URLSearchParams({
-                    draft: draft.value,
-                    availablePage: available.number,
-                    selectedPage: selected.number,
-                    ...values,
-                }),
-            });
-            if (response.redirected) throw new Error('Your session ended. Sign in again to start a new dataset.');
-            if (!response.ok) throw new Error(await response.text());
+            const response = await fetch(...draftRequest(operation, values));
+            if (response.redirected) throw new Error('Your session ended. Sign in again to open your draft.');
+            if (!response.ok) {
+                if (response.status === 404 && (resumeID || draft.value)) startFresh.hidden = false;
+                throw new Error(await response.text());
+            }
             const result = await response.json();
             draft.value = result.draft;
-            available.render(result.available, result.path, route !== 'file-browser');
-            selected.render(result.selected, '', route === 'select-random-aods');
+            if (pageURL.searchParams.get('draft') !== result.draft) {
+                pageURL.searchParams.set('draft', result.draft);
+                history.replaceState(history.state, '', pageURL);
+            }
+            const newSearch = operation === 'search' || operation === 'subset';
+            available.render(result.available, result.path, newSearch);
+            selected.render(result.selected, '', operation === 'subset');
             tabs[1].textContent = `Selected (${selected.count.toLocaleString()})`;
-            if (route !== 'file-browser') {
-                findPath.value = result.path;
+            if (newSearch || resuming) {
+                if (result.path) findPath.value = result.path;
                 setDirectoryExpanded(false);
                 showPane('available');
             }
-            if (route === 'select-random-aods') {
+            if (operation === 'subset') {
                 showRandomPanel(false);
                 randomToggle.focus({ preventScroll: true });
             }
@@ -168,16 +197,16 @@
     });
     findForm.addEventListener('submit', event => {
         event.preventDefault();
-        update('find-aods', Object.fromEntries(new FormData(findForm)));
+        update('search', Object.fromEntries(new FormData(findForm)));
     });
     randomForm.addEventListener('submit', event => {
         event.preventDefault();
         if (busy || submitting || !findPath.reportValidity()) return;
         if (selected.count && !confirm('You already have files in Selected files. The random subset will replace them. Do you want to continue?')) return;
-        update('select-random-aods', { ...Object.fromEntries(new FormData(randomForm)), path: findPath.value });
+        update('subset', { ...Object.fromEntries(new FormData(randomForm)), path: findPath.value });
     });
     submitForm.addEventListener('htmx:beforeRequest', event => {
-        if (busy || submitting) {
+        if (busy || submitting || !startFresh.hidden) {
             event.preventDefault();
             return;
         }
@@ -186,6 +215,8 @@
     });
     submitForm.addEventListener('htmx:afterRequest', event => {
         submitting = false;
+        if (event.detail.xhr.status === 409) startFresh.hidden = false;
         if (event.detail.xhr.status >= 400 && errors.textContent) errors.scrollIntoView({ block: 'nearest' });
     });
+    if (resumeID) update('read');
 })();

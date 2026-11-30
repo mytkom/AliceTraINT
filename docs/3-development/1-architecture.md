@@ -116,7 +116,7 @@ The landing page and these docs are public. Every page about training datasets, 
 
 ## Caching
 
-Directory listings and AOD searches in JAliEn are slow, so the web app keeps their results in memory for `ALICETRAINT_JALIEN_CACHE_MINUTES` minutes (60 by default). The cache holds rendered `explore-directory` responses keyed by URL and AOD search results keyed by path. The creation page uses authenticated requests to page through a per-tab draft containing the current search and selection. Drafts expire after an hour of inactivity and are stored in the app process.
+Directory listings and AOD searches in JAliEn are slow, so the web app keeps their results in memory for `ALICETRAINT_JALIEN_CACHE_MINUTES` minutes (60 by default). The cache holds rendered `explore-directory` responses keyed by URL and AOD search results keyed by path. The creation page uses authenticated requests under `/training-datasets/drafts`. It can create a draft with an initial search or subset, independently read both file pages, replace the search or selection, and patch the selection. The creation page URL holds the draft ID. The dataset index can list the signed-in user's drafts by last edited time. The list does not extend draft retention. Drafts live in the app process and expire after `ALICETRAINT_DATASET_DRAFT_TTL` of inactivity (one hour by default).
 
 The MonALISA run list is fetched on first use and kept in memory until the web app restarts. Neither cache is shared, which is fine because production runs one instance of the web app.
 

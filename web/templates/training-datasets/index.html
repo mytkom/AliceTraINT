@@ -3,7 +3,26 @@
 <section class="task-list">
     <header class="task-list-heading">
         <h1>Training datasets</h1>
-        <a class="task-list-create" href="/training-datasets/new">Create Training Dataset</a>
+        <div class="dataset-index-actions">
+            <a class="task-list-create" href="/training-datasets/new">Create Training Dataset</a>
+            {{ if or .Drafts .DraftPager.First }}
+            <details class="dataset-resume" {{ if .DraftPager.First }}open{{ end }}>
+                <summary>Resume draft</summary>
+                <div class="dataset-resume-list">
+                    {{ if .Drafts }}
+                    <ul aria-label="Drafts by last edited time">
+                        {{ range .Drafts }}
+                        <li><a href="/training-datasets/new?draft={{ .ID }}">{{ .EditedAt.Format "02/01/2006 15:04:05 UTC" }}</a></li>
+                        {{ end }}
+                    </ul>
+                    {{ else }}
+                    <p>No drafts on this page.</p>
+                    {{ end }}
+                    {{ template "training-datasets_pager" .DraftPager }}
+                </div>
+            </details>
+            {{ end }}
+        </div>
     </header>
     <form method="get" action="/training-datasets" class="task-list-filters" autocomplete="off">
         <label>Dataset name <input type="search" name="name" value="{{ .Params.Get "name" }}"></label>

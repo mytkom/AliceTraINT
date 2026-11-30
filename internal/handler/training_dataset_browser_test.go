@@ -9,23 +9,46 @@ import (
 )
 
 func TestDatasetBrowserDraftExpiry(t *testing.T) {
-	drafts := datasetBrowserDrafts{items: make(map[string]*datasetBrowserDraft)}
-	firstID, first := drafts.start(1)
-	secondID, second := drafts.start(1)
-	require.NotEqual(t, firstID, secondID)
-	assert.Nil(t, drafts.get(firstID, 2))
-	assert.Same(t, first, drafts.get(firstID, 1))
+	drafts := newDatasetBrowserDrafts(100 * time.Millisecond)
+	id, _ := drafts.start(1)
+	assert.Nil(t, drafts.get(id, 2, false))
+	initial, _ := drafts.list(1, 1)
+	require.Len(t, initial, 1)
+	require.NotNil(t, drafts.get(id, 1, false))
+	resumed, _ := drafts.list(1, 1)
+	assert.Equal(t, initial, resumed)
+	other, _ := drafts.list(2, 1)
+	assert.Empty(t, other)
 
-	first.lastUsed = time.Now().Add(-datasetBrowserIdleTime)
-	assert.Nil(t, drafts.get(firstID, 1))
-	assert.NotContains(t, drafts.items, firstID)
+	assert.Eventually(t, func() bool {
+		drafts.mu.Lock()
+		defer drafts.mu.Unlock()
+		return len(drafts.items) == 0
+	}, time.Second, 5*time.Millisecond)
+	assert.Nil(t, drafts.get(id, 1, false))
+}
 
-	second.lastUsed = time.Now().Add(-datasetBrowserIdleTime)
-	drafts.nextSweep = time.Time{}
-	thirdID, third := drafts.start(1)
-	assert.NotContains(t, drafts.items, secondID)
-	drafts.remove(thirdID, 2)
-	assert.Same(t, third, drafts.get(thirdID, 1))
-	drafts.remove(thirdID, 1)
-	assert.Nil(t, drafts.get(thirdID, 1))
+func TestDatasetBrowserDraftList(t *testing.T) {
+	drafts := newDatasetBrowserDrafts(time.Hour)
+	ids := make([]string, 0, datasetDraftPageSize+1)
+	for i := 0; i <= datasetDraftPageSize; i++ {
+		id, _ := drafts.start(1)
+		ids = append(ids, id)
+		t.Cleanup(func() { drafts.remove(id, 1) })
+	}
+	first, hasNext := drafts.list(1, 1)
+	require.Len(t, first, datasetDraftPageSize)
+	assert.True(t, hasNext)
+	assert.Equal(t, ids[len(ids)-1], first[0].ID)
+	second, hasNext := drafts.list(1, 2)
+	require.Len(t, second, 1)
+	assert.False(t, hasNext)
+	assert.Equal(t, ids[0], second[0].ID)
+
+	drafts.remove(ids[0], 2)
+	require.NotNil(t, drafts.get(ids[0], 1, true))
+	first, _ = drafts.list(1, 1)
+	assert.Equal(t, ids[0], first[0].ID)
+	drafts.remove(ids[0], 1)
+	assert.Nil(t, drafts.get(ids[0], 1, false))
 }

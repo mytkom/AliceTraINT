@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -24,11 +25,11 @@ type TrainingDatasetHandler struct {
 	browser *datasetBrowserDrafts
 }
 
-func NewTrainingDatasetHandler(env *environment.Env, service service.ITrainingDatasetService) *TrainingDatasetHandler {
+func NewTrainingDatasetHandler(env *environment.Env, service service.ITrainingDatasetService, browser *datasetBrowserDrafts) *TrainingDatasetHandler {
 	return &TrainingDatasetHandler{
 		Env:     env,
 		Service: service,
-		browser: &datasetBrowserDrafts{items: make(map[string]*datasetBrowserDraft)},
+		browser: browser,
 	}
 }
 
@@ -84,11 +85,20 @@ type datasetPager struct {
 }
 
 func datasetPageLinks(path string, params url.Values, page int, hasRows, hasNext bool, label string) datasetPager {
+	return datasetPageLinksForParam(path, params, "page", page, hasRows, hasNext, label)
+}
+
+func datasetPageLinksForParam(path string, params url.Values, key string, page int, hasRows, hasNext bool, label string) datasetPager {
+	if params == nil {
+		params = url.Values{}
+	} else {
+		params = maps.Clone(params)
+	}
 	pageURL := func(number int) string {
 		if number == 1 {
-			params.Del("page")
+			params.Del(key)
 		} else {
-			params.Set("page", strconv.Itoa(number))
+			params.Set(key, strconv.Itoa(number))
 		}
 		link := url.URL{Path: path, RawQuery: params.Encode()}
 		return link.String()
@@ -114,6 +124,8 @@ func (h *TrainingDatasetHandler) Index(w http.ResponseWriter, r *http.Request) {
 		Sort        string
 		SortOptions []taskListOption
 		OwnerSelect searchableSelectData
+		Drafts      []datasetDraftSummary
+		DraftPager  datasetPager
 	}
 
 	query, params := datasetListFilters(r)
@@ -127,9 +139,19 @@ func (h *TrainingDatasetHandler) Index(w http.ResponseWriter, r *http.Request) {
 		EmptyLabel: "Anyone", Selected: query.OwnerID, SearchURL: "/training-datasets/filter-choices/owner",
 	}
 	listURL := url.URL{Path: "/training-datasets/list", RawQuery: params.Encode()}
+	draftPage := datasetPageNumber(r.URL.Query().Get("draftPage"), datasetDraftPageSize)
+	var drafts []datasetDraftSummary
+	var draftPager datasetPager
+	if user, ok := middleware.GetLoggedUser(r); ok && user != nil {
+		var hasNext bool
+		drafts, hasNext = h.browser.list(user.ID, draftPage)
+		draftPager = datasetPageLinksForParam(r.URL.Path, params, "draftPage", draftPage, len(drafts) > 0, hasNext, "Draft pages")
+	}
+	w.Header().Set("Cache-Control", "no-store")
 	err = h.ExecuteTemplate(w, "training-datasets_index", TemplateData{
 		Title: "Training Datasets", Params: params, ListURL: listURL.String(),
 		Sort: query.Sort, SortOptions: taskListSortOptions, OwnerSelect: ownerSelect.withChoices(owners),
+		Drafts: drafts, DraftPager: draftPager,
 	})
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, "unexpected internal server error", err)
@@ -245,14 +267,18 @@ func (h *TrainingDatasetHandler) Create(w http.ResponseWriter, r *http.Request) 
 	}
 	trainingDataset := payload.TrainingDataset
 	if payload.Draft != "" {
-		draft := h.browser.get(payload.Draft, user.ID)
+		draft := h.browser.get(payload.Draft, user.ID, false)
 		if draft == nil {
 			writeError(w, r, http.StatusConflict, datasetBrowserExpired, nil)
 			return
 		}
 		draft.mu.Lock()
+		defer draft.mu.Unlock()
+		if h.browser.get(payload.Draft, user.ID, false) == nil {
+			writeError(w, r, http.StatusConflict, datasetBrowserExpired, nil)
+			return
+		}
 		trainingDataset.AODFiles = draft.selectedFiles()
-		draft.mu.Unlock()
 	}
 	trainingDataset.UserId = user.ID
 
@@ -318,25 +344,50 @@ func (h *TrainingDatasetHandler) ExploreDirectory(w http.ResponseWriter, r *http
 	}
 }
 
-func (h *TrainingDatasetHandler) FindAods(w http.ResponseWriter, r *http.Request) {
+func (h *TrainingDatasetHandler) CreateDraft(w http.ResponseWriter, r *http.Request) {
 	params, ok := h.datasetBrowserRequest(w, r)
 	if !ok {
 		return
 	}
+	switch r.Form.Get("initial") {
+	case "":
+		params.replaceSearch(w, r, h.browser, nil, nil)
+	case "search":
+		h.setDraftSearch(w, r, params)
+	case "subset":
+		h.setDraftSubset(w, r, params)
+	default:
+		writeError(w, r, http.StatusBadRequest, "invalid draft initializer", nil)
+	}
+}
+
+func (h *TrainingDatasetHandler) SetDraftSearch(w http.ResponseWriter, r *http.Request) {
+	params, ok := h.datasetBrowserRequest(w, r)
+	if !ok {
+		return
+	}
+	h.setDraftSearch(w, r, params)
+}
+
+func (h *TrainingDatasetHandler) setDraftSearch(w http.ResponseWriter, r *http.Request, params datasetBrowserRequest) {
 	aods, err := h.Service.FindAods(params.path)
 	if err != nil {
 		handleServiceError(w, r, err)
 		return
 	}
-	params.replaceSearch(w, h.browser, aods, nil)
+	params.replaceSearch(w, r, h.browser, aods, nil)
 }
 
-func (h *TrainingDatasetHandler) SelectRandomAods(w http.ResponseWriter, r *http.Request) {
+func (h *TrainingDatasetHandler) SetDraftSubset(w http.ResponseWriter, r *http.Request) {
 	params, ok := h.datasetBrowserRequest(w, r)
 	if !ok {
 		return
 	}
 
+	h.setDraftSubset(w, r, params)
+}
+
+func (h *TrainingDatasetHandler) setDraftSubset(w http.ResponseWriter, r *http.Request, params datasetBrowserRequest) {
 	runCountStr := r.Form.Get("runCount")
 	if runCountStr == "" {
 		runCountStr = "10"
@@ -374,13 +425,13 @@ func (h *TrainingDatasetHandler) SelectRandomAods(w http.ResponseWriter, r *http
 		return
 	}
 
-	params.replaceSearch(w, h.browser, aods, selected)
+	params.replaceSearch(w, r, h.browser, aods, selected)
 }
 
 func InitTrainingDatasetRoutes(mux *http.ServeMux, env *environment.Env, jalien service.IJAliEnService, ccdbService service.ICCDBService, monalisaService service.IMonalisaService, routeCache *utils.Cache) {
 	prefix := "training-datasets"
 
-	tjh := NewTrainingDatasetHandler(env, service.NewTrainingDatasetService(env.RepositoryContext, jalien, ccdbService, monalisaService))
+	tjh := NewTrainingDatasetHandler(env, service.NewTrainingDatasetService(env.RepositoryContext, jalien, ccdbService, monalisaService), newDatasetBrowserDrafts(env.DatasetDraftTTL))
 
 	cache := routeCache
 	if cache == nil {
@@ -440,20 +491,36 @@ func InitTrainingDatasetRoutes(mux *http.ServeMux, env *environment.Env, jalien 
 		authMw,
 	))
 
-	mux.Handle(fmt.Sprintf("POST /%s/find-aods", prefix), middleware.Chain(
-		http.HandlerFunc(tjh.FindAods),
+	mux.Handle(fmt.Sprintf("GET /%s/drafts", prefix), middleware.Chain(
+		http.HandlerFunc(tjh.ListDrafts),
+		authMw,
+	))
+
+	mux.Handle(fmt.Sprintf("POST /%s/drafts", prefix), middleware.Chain(
+		http.HandlerFunc(tjh.CreateDraft),
 		validateHtmxMw,
 		authMw,
 	))
 
-	mux.Handle(fmt.Sprintf("POST /%s/select-random-aods", prefix), middleware.Chain(
-		http.HandlerFunc(tjh.SelectRandomAods),
+	mux.Handle(fmt.Sprintf("GET /%s/drafts/{id}", prefix), middleware.Chain(
+		http.HandlerFunc(tjh.GetDraft),
+		authMw,
+	))
+
+	mux.Handle(fmt.Sprintf("PUT /%s/drafts/{id}/search", prefix), middleware.Chain(
+		http.HandlerFunc(tjh.SetDraftSearch),
 		validateHtmxMw,
 		authMw,
 	))
 
-	mux.Handle(fmt.Sprintf("POST /%s/file-browser", prefix), middleware.Chain(
-		http.HandlerFunc(tjh.UpdateFileBrowser),
+	mux.Handle(fmt.Sprintf("PUT /%s/drafts/{id}/selection", prefix), middleware.Chain(
+		http.HandlerFunc(tjh.SetDraftSubset),
+		validateHtmxMw,
+		authMw,
+	))
+
+	mux.Handle(fmt.Sprintf("PATCH /%s/drafts/{id}/selection", prefix), middleware.Chain(
+		http.HandlerFunc(tjh.UpdateDraftSelection),
 		validateHtmxMw,
 		authMw,
 	))

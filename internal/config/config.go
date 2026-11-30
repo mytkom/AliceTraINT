@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/joho/godotenv"
 )
@@ -13,6 +14,7 @@ type Config struct {
 	Database             DatabaseConfig
 	Port                 string
 	JalienCacheMinutes   uint
+	DatasetDraftTTL      time.Duration
 	JalienHost           string
 	JalienPort           string
 	JalienCertCADir      string
@@ -59,6 +61,7 @@ func LoadConfig() *Config {
 		},
 		Port:                 getEnv("ALICETRAINT_PORT", "8088"),
 		JalienCacheMinutes:   getEnvAsUint("ALICETRAINT_JALIEN_CACHE_MINUTES", 60),
+		DatasetDraftTTL:      DatasetDraftTTLFromEnv(),
 		JalienHost:           getEnv("JALIEN_HOST", defaultJalienHost),
 		JalienPort:           getEnv("JALIEN_WSPORT", defaultJalienPort),
 		JalienCertCADir:      getEnv("JALIEN_CERT_CA_DIR", ""),
@@ -103,4 +106,11 @@ func getEnvAsUint(name string, defaultVal uint) uint {
 		}
 	}
 	return defaultVal
+}
+
+func DatasetDraftTTLFromEnv() time.Duration {
+	if duration, err := time.ParseDuration(os.Getenv("ALICETRAINT_DATASET_DRAFT_TTL")); err == nil && duration > 0 {
+		return duration
+	}
+	return time.Hour
 }
