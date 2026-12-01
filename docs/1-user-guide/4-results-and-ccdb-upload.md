@@ -38,7 +38,7 @@ The number in the CCDB name is the particle's PDG code, with a leading `0` for t
 
 ## Logs
 
-**Log files** sits beside the plots on desktop, below **ONNX files**, and above the plots on narrow screens. It groups the logs by the task's status when the training module uploaded them, **Training** or **Benchmarking**, with the time of the last upload in each group. Each step of the training module uploads two logs, standard output and standard error. Click **Show** to open a log in the browser or **Download** to save it.
+**Log files** sits beside the plots on desktop, below **ONNX files**, and above the plots on narrow screens. It lists the newest logs first, two for each step the training module runs: standard output and standard error. Click **Show** to open a log in the browser or **Download** to save it.
 
 | Log | Step |
 |---|---|

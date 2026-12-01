@@ -121,17 +121,16 @@ func seedGalleries(db *gorm.DB, dataDir string) error {
 		type artifact struct {
 			name, file string
 			kind       models.TrainingTaskResultType
-			status     models.TrainingTaskStatus
 		}
 		var artifacts []artifact
 		for _, name := range []string{"dataset_out.log", "dataset_err.log", "pdi_train_out.log", "pdi_train_err.log"} {
-			artifacts = append(artifacts, artifact{name, name, models.Log, models.Training})
+			artifacts = append(artifacts, artifact{name, name, models.Log})
 		}
 		for _, particle := range species {
-			artifacts = append(artifacts, artifact{particle + ".onnx", particle + ".onnx", models.Onnx, models.Training})
+			artifacts = append(artifacts, artifact{particle + ".onnx", particle + ".onnx", models.Onnx})
 		}
 		for _, name := range []string{"pdi_plots_out.log", "pdi_plots_err.log"} {
-			artifacts = append(artifacts, artifact{name, name, models.Log, models.Benchmarking})
+			artifacts = append(artifacts, artifact{name, name, models.Log})
 		}
 		for i, item := range artifacts {
 			if err := os.WriteFile(filepath.Join(dataDir, item.file), []byte("Fixture "+item.name), 0600); err != nil {
@@ -140,7 +139,7 @@ func seedGalleries(db *gorm.DB, dataDir string) error {
 			uploaded := time.Date(2026, 11, 27, 19, i, 0, 0, time.UTC)
 			result := models.TrainingTaskResult{
 				Model: gorm.Model{CreatedAt: uploaded, UpdatedAt: uploaded},
-				Name:  item.name, TrainingTaskId: task.ID, Type: item.kind, TaskStatus: &item.status,
+				Name:  item.name, TrainingTaskId: task.ID, Type: item.kind,
 				File: models.File{Name: item.file, Path: service.DataURLPrefix + item.file},
 			}
 			if err := db.Create(&result).Error; err != nil {

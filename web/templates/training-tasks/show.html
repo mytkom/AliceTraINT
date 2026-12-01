@@ -10,7 +10,7 @@
             hx-disabled-elt="this" hx-confirm="Restart {{ .TrainingTask.Name }} with its saved configuration?">Restart task</button>
         {{ end }}
     </header>
-    <div class="atlas-layout{{ if not (or .Plots.Page .LogSteps .OnnxFiles) }} atlas-layout-single{{ end }}">
+    <div class="atlas-layout{{ if not (or .Plots.Page .LogFiles .OnnxFiles) }} atlas-layout-single{{ end }}">
         <div class="atlas-main">
             {{ if .Plots.Page }}{{ template "training-tasks_atlas" . }}{{ end }}
             <section class="atlas-panel atlas-details">
@@ -27,7 +27,7 @@
                 </dl>
             </section>
         </div>
-        {{ if or .Plots.Page .LogSteps .OnnxFiles }}
+        {{ if or .Plots.Page .LogFiles .OnnxFiles }}
         <aside class="atlas-sidebar" aria-label="Result files">
             {{ if .OnnxFiles }}
             <section class="atlas-panel atlas-models" aria-labelledby="models-heading">
@@ -46,22 +46,13 @@
             {{ end }}
             <section class="atlas-panel atlas-logs" aria-labelledby="log-heading">
                 <h2 id="log-heading">Log files</h2>
-                {{ if .LogSteps }}
-                <ul class="atlas-log-steps">
-                    {{ range .LogSteps }}
-                    <li>
-                        <div class="atlas-log-step"><strong>{{ .Status }}</strong>{{ template "utc_time" .UploadedAt }}</div>
-                        <ul class="atlas-file-list">
-                            {{ range .Files }}
-                            <li><span{{ with .Description }} title="{{ . }}"{{ end }}>{{ .Name }}</span>
-                                <a href="{{ .File.Path }}" target="_blank" rel="noopener" aria-label="Show {{ .Name }}">Show</a>
-                                <a href="{{ .File.Path }}" download aria-label="Download {{ .Name }}">Download</a></li>
-                            {{ end }}
-                        </ul>
-                    </li>
-                    {{ end }}
+                <ul class="atlas-file-list">
+                    {{ range .LogFiles }}
+                    <li><span{{ with .Description }} title="{{ . }}"{{ end }}>{{ .Name }}</span>
+                        <a href="{{ .File.Path }}" target="_blank" rel="noopener" aria-label="Show {{ .Name }}">Show</a>
+                        <a href="{{ .File.Path }}" download aria-label="Download {{ .Name }}">Download</a></li>
+                    {{ else }}<li>No logs uploaded yet.</li>{{ end }}
                 </ul>
-                {{ else }}<p>No logs uploaded yet.</p>{{ end }}
             </section>
         </aside>
         {{ end }}

@@ -170,8 +170,6 @@ func TestQueueHandler_UploadPlotWithCategory(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, stored.Category)
 	require.Equal(t, "Validation curves", *stored.Category)
-	require.NotNil(t, stored.TaskStatus)
-	require.Equal(t, task.Status, *stored.TaskStatus)
 	original := filepath.Join(dir, strings.TrimPrefix(result.File.Path, service.DataURLPrefix))
 	thumbnail := original + ".thumb.jpg"
 	eager, err := os.ReadFile(thumbnail)

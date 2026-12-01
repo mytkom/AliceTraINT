@@ -1594,34 +1594,12 @@ html:has(> .app-shell) {
     min-width: 0;
 }
 
-.atlas-models .atlas-file-list {
+.atlas-file-list {
     margin-top: .5rem;
 }
 
-.atlas-models .atlas-file-list li + li,
-.atlas-log-steps > li {
+.atlas-file-list li + li {
     border-top: 1px solid var(--rule);
-}
-
-.atlas-log-steps > li {
-    margin-top: .6rem;
-    padding-top: .6rem;
-}
-
-.atlas-log-step {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0 .6rem;
-}
-
-.atlas-log-step time {
-    color: var(--muted);
-    font-size: .8125rem;
-}
-
-.atlas-log-step + .atlas-file-list li {
-    padding-block: .15rem;
 }
 
 

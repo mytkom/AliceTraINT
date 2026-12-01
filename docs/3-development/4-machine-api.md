@@ -104,7 +104,7 @@ Stores one file of the task. The body is `multipart/form-data` with these fields
 | `description` | Description shown for logs |
 | `category` | Optional text for image results (file type 1), for example `Validation curves`. Omit it or leave it blank to leave the plot uncategorized. |
 
-The web app saves the file in its data directory under the current date, records the task's status at that moment, and returns the new result as JSON. The task page groups logs by that status.
+The web app saves the file in its data directory under the current date and returns the new result as JSON.
 
 | Status code | Meaning |
 |---|---|

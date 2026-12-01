@@ -58,9 +58,8 @@ describe('Results atlas', () => {
         cy.get('.plot-card').should('have.length', 1).and('contain.text', 'p_purity_optimized_threshold.png');
         cy.contains('.task-detail-metadata a', 'Mixed periods 2023').should('have.attr', 'href', '/training-datasets/1');
         cy.get('.atlas-main .atlas-details').should('contain.text', 'Training dataset');
-        cy.get('.atlas-logs > .atlas-log-steps > li').should('have.length', 2).first().should('contain.text', 'Training').and('contain.text', 'dataset_out.log');
-        cy.get('.atlas-logs > .atlas-log-steps > li').last().should('contain.text', 'Benchmarking');
-        cy.get('.atlas-logs > .atlas-log-steps a[target=_blank][href="/data/pdi_plots_out.log"]').should('be.visible');
+        cy.get('.atlas-logs .atlas-file-list li').should('have.length', 6).first().should('contain.text', 'pdi_plots_err.log');
+        cy.get('.atlas-logs a[target=_blank][href="/data/pdi_plots_out.log"]').should('be.visible');
         cy.get('.atlas-models .atlas-file-list li').should('have.length', 6);
         cy.get('.atlas-models a[download][href="/data/pion.onnx"]').should('have.attr', 'aria-label', 'Download pion.onnx');
         cy.get('.atlas-sidebar a[download]').each(link => cy.request(link.attr('href')).its('status').should('eq', 200));
