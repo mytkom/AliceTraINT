@@ -30,10 +30,13 @@ func (s TrainingTaskResultType) Value() (driver.Value, error) {
 
 type TrainingTaskResult struct {
 	gorm.Model
-	Name           string
-	Type           TrainingTaskResultType
-	Description    string
-	Category       *string `gorm:"type:text" json:",omitempty"`
+	Name        string
+	Type        TrainingTaskResultType
+	Description string
+	Category    *string `gorm:"type:text" json:",omitempty"`
+	// TaskStatus is the task's status when the result was uploaded. It is
+	// empty for results uploaded before the column existed.
+	TaskStatus     *TrainingTaskStatus `gorm:"type:smallint" json:",omitempty"`
 	FileId         uint
 	File           File
 	TrainingTaskId uint

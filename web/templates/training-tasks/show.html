@@ -10,53 +10,57 @@
             hx-disabled-elt="this" hx-confirm="Restart {{ .TrainingTask.Name }} with its saved configuration?">Restart task</button>
         {{ end }}
     </header>
-    {{ if or .Plots.Page .LogFiles }}
-    <div class="atlas-layout">
-        {{ if .Plots.Page }}{{ template "training-tasks_atlas" . }}{{ end }}
-        <aside class="atlas-sidebar" aria-label="Result files">
-            <section class="atlas-panel atlas-logs" aria-labelledby="log-heading">
-                <h2 id="log-heading">Log files</h2>
-                {{ range .LogFiles }}
-                <article>
-                    <strong>{{ .Name }}</strong>
-                    {{ if .Description }}<p>{{ .Description }}</p>{{ end }}
-                    <div class="atlas-actions"><a href="{{ .File.Path }}" target="_blank" rel="noopener">Show</a>
-                    <a href="{{ .File.Path }}" download>Download</a></div>
-                </article>
-                {{ else }}<p>No logs uploaded yet.</p>{{ end }}
+    <div class="atlas-layout{{ if not (or .Plots.Page .LogRuns .OnnxFiles) }} atlas-layout-single{{ end }}">
+        <div class="atlas-main">
+            {{ if .Plots.Page }}{{ template "training-tasks_atlas" . }}{{ end }}
+            <section class="atlas-panel atlas-details">
+                <h2>Task details</h2>
+                <dl class="task-detail-metadata">
+                    <div><dt>Training dataset</dt><dd>
+                        {{ if .TrainingTask.TrainingDataset.DeletedAt.Valid }}{{ .TrainingTask.TrainingDataset.Name }} (removed)
+                        {{ else }}<a href="/training-datasets/{{ .TrainingTask.TrainingDatasetId }}">{{ .TrainingTask.TrainingDataset.Name }}</a>{{ end }}
+                    </dd></div>
+                    <div><dt>Subsample events</dt><dd>{{ if eq .TrainingTask.SubsampleEventCount 0 }}All{{ else }}{{ .TrainingTask.SubsampleEventCount }}{{ end }}</dd></div>
+                    <div><dt>Created by</dt><dd>{{ .TrainingTask.User.FirstName }} {{ .TrainingTask.User.FamilyName }} ({{ .TrainingTask.User.Username }})</dd></div>
+                    <div><dt>Created at</dt><dd>{{ template "utc_time" .TrainingTask.CreatedAt }}</dd></div>
+                    <div><dt>Last update</dt><dd>{{ template "utc_time" .TrainingTask.UpdatedAt }}</dd></div>
+                </dl>
             </section>
+        </div>
+        {{ if or .Plots.Page .LogRuns .OnnxFiles }}
+        <aside class="atlas-sidebar" aria-label="Result files">
             {{ if .OnnxFiles }}
-            <section class="atlas-panel atlas-models">
-                <h2>ONNX files</h2>
-                {{ range .OnnxFiles }}
-                <article><strong>{{ .Name }}</strong>
-                    <div class="atlas-actions"><a href="{{ .File.Path }}" download>Download</a></div>
-                </article>
-                {{ end }}
+            <section class="atlas-panel atlas-models" aria-labelledby="models-heading">
+                <h2 id="models-heading">ONNX files</h2>
                 {{ if .TrainingTask.Status.IsCompleted }}
                 <button class="task-list-create atlas-upload" type="button"
                     hx-post="/training-tasks/{{ .TrainingTask.ID }}/upload-to-ccdb" hx-swap="none"
                     hx-confirm="Are you sure you want to upload {{ .TrainingTask.Name }}?">{{ if .TrainingTask.Status.IsUploaded }}Reupload{{ else }}Upload{{ end }} to CCDB</button>
                 {{ end }}
+                <ul class="atlas-file-list">
+                    {{ range .OnnxFiles }}
+                    <li><span>{{ .Name }}</span><a href="{{ .File.Path }}" download aria-label="Download {{ .Name }}">Download</a></li>
+                    {{ end }}
+                </ul>
             </section>
             {{ end }}
+            <section class="atlas-panel atlas-logs" aria-labelledby="log-heading">
+                <h2 id="log-heading">Log files</h2>
+                {{ range $i, $run := .LogRuns }}
+                {{ if eq $i 0 }}
+                {{ if gt (len $.LogRuns) 1 }}<p class="atlas-log-run">Latest run, started {{ template "utc_time" $run.StartedAt }}</p>{{ end }}
+                {{ template "training-tasks_log-steps" $run }}
+                {{ else }}
+                <details class="atlas-log-run">
+                    <summary>Earlier run, started {{ template "utc_time" $run.StartedAt }}</summary>
+                    {{ template "training-tasks_log-steps" $run }}
+                </details>
+                {{ end }}
+                {{ else }}<p>No logs uploaded yet.</p>{{ end }}
+            </section>
         </aside>
+        {{ end }}
     </div>
-    {{ end }}
-
-    <section class="atlas-panel">
-        <h2>Task details</h2>
-        <dl class="task-detail-metadata">
-            <div><dt>Training dataset</dt><dd>
-                {{ if .TrainingTask.TrainingDataset.DeletedAt.Valid }}{{ .TrainingTask.TrainingDataset.Name }} (removed)
-                {{ else }}<a href="/training-datasets/{{ .TrainingTask.TrainingDatasetId }}">{{ .TrainingTask.TrainingDataset.Name }}</a>{{ end }}
-            </dd></div>
-            <div><dt>Subsample events</dt><dd>{{ if eq .TrainingTask.SubsampleEventCount 0 }}All{{ else }}{{ .TrainingTask.SubsampleEventCount }}{{ end }}</dd></div>
-            <div><dt>Created by</dt><dd>{{ .TrainingTask.User.FirstName }} {{ .TrainingTask.User.FamilyName }} ({{ .TrainingTask.User.Username }})</dd></div>
-            <div><dt>Created at</dt><dd>{{ template "utc_time" .TrainingTask.CreatedAt }}</dd></div>
-            <div><dt>Last update</dt><dd>{{ template "utc_time" .TrainingTask.UpdatedAt }}</dd></div>
-        </dl>
-    </section>
 
     <section class="atlas-panel task-configuration">
         <header class="task-detail-heading">
@@ -79,4 +83,21 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/languages/json.min.js"></script>
 <script src="/static/js/task-config-actions.js"></script>
 {{ template "footer" . }}
+{{ end }}
+
+{{ define "training-tasks_log-steps" }}
+<ul class="atlas-log-steps">
+    {{ range .Steps }}
+    <li>
+        <div class="atlas-log-step"><strong>{{ .Status }}</strong>{{ template "utc_time" .UploadedAt }}</div>
+        <ul class="atlas-file-list">
+            {{ range .Files }}
+            <li><span{{ with .Description }} title="{{ . }}"{{ end }}>{{ .Name }}</span>
+                <a href="{{ .File.Path }}" target="_blank" rel="noopener" aria-label="Show {{ .Name }}">Show</a>
+                <a href="{{ .File.Path }}" download aria-label="Download {{ .Name }}">Download</a></li>
+            {{ end }}
+        </ul>
+    </li>
+    {{ end }}
+</ul>
 {{ end }}

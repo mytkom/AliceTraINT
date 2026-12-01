@@ -57,9 +57,16 @@ describe('Results atlas', () => {
         cy.contains('button', 'Apply').click();
         cy.get('.plot-card').should('have.length', 1).and('contain.text', 'p_purity_optimized_threshold.png');
         cy.contains('.task-detail-metadata a', 'Mixed periods 2023').should('have.attr', 'href', '/training-datasets/1');
-        cy.get('.atlas-logs a[target=_blank]').should('have.attr', 'href', '/data/pdi_plots_out.log');
-        cy.get('.atlas-models a[download]').should('have.attr', 'href', '/data/pion.onnx');
+        cy.get('.atlas-main .atlas-details').should('contain.text', 'Training dataset');
+        cy.get('.atlas-logs > .atlas-log-steps > li').should('have.length', 3).first().should('contain.text', 'Dataset preparation');
+        cy.get('.atlas-logs > .atlas-log-steps a[target=_blank][href="/data/pdi_plots_out.log"]').should('be.visible');
+        cy.get('.atlas-logs details.atlas-log-run').should('not.have.attr', 'open');
+        cy.get('.atlas-logs details.atlas-log-run').should('contain.text', 'Earlier run')
+            .find('a[href="/data/run1-pdi_train_err.log"]').should('have.length', 2);
+        cy.get('.atlas-models .atlas-file-list li').should('have.length', 6);
+        cy.get('.atlas-models a[download][href="/data/pion.onnx"]').should('have.attr', 'aria-label', 'Download pion.onnx');
         cy.get('.atlas-sidebar a[download]').each(link => cy.request(link.attr('href')).its('status').should('eq', 200));
+        cy.get('.plot-card img').first().should('have.attr', 'srcset').and('include', 'thumbnail=2 2x');
         cy.get('#copy-task-config').should('be.enabled');
         cy.contains('a', 'Reuse in new task').should('have.attr', 'href').and('include', 'fromTask=');
         cy.intercept('POST', '**/upload-to-ccdb', { statusCode: 200 }).as('upload');

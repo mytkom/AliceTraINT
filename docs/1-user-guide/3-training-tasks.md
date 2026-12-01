@@ -65,7 +65,7 @@ Only Attention, the default, is currently supported. The other architectures are
 
 ## Reusing a configuration
 
-On a task’s page, **Task details** links to the training dataset and its file summary. Removed datasets retain their name.
+On a task’s page, **Task details** below the plots links to the training dataset and its file summary. Removed datasets retain their name.
 
 Under **Configuration**, **Reuse in new task** opens the form with that task's dataset and configuration filled in, and its name followed by "(copy)". **Copy JSON** copies the configuration to the clipboard.
 

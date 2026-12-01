@@ -14,7 +14,7 @@
     <div class="atlas-grid">
         {{ range .Plots.Items }}
         <a class="plot-card" href="{{ .Path }}">
-            <img src="{{ .Path }}?thumbnail=1" alt="" width="320" height="240" loading="lazy">
+            <img src="{{ .Path }}?thumbnail=1" srcset="{{ .Path }}?thumbnail=1 1x, {{ .Path }}?thumbnail=2 2x" alt="" width="320" height="240" loading="lazy">
             <strong>{{ .Name }}</strong>{{ with .Category }}<span>{{ . }}</span>{{ end }}
         </a>
         {{ end }}

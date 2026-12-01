@@ -170,12 +170,14 @@ func TestQueueHandler_UploadPlotWithCategory(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, stored.Category)
 	require.Equal(t, "Validation curves", *stored.Category)
+	require.NotNil(t, stored.TaskStatus)
+	require.Equal(t, task.Status, *stored.TaskStatus)
 	original := filepath.Join(dir, strings.TrimPrefix(result.File.Path, service.DataURLPrefix))
 	thumbnail := original + ".thumb.jpg"
 	eager, err := os.ReadFile(thumbnail)
 	require.NoError(t, err)
 	require.NoError(t, os.Remove(thumbnail))
-	file, err := files.OpenPlotThumbnail(result.File.Path)
+	file, err := files.OpenPlotThumbnail(result.File.Path, 1)
 	require.NoError(t, err)
 	require.NoError(t, file.Close())
 	lazy, err := os.ReadFile(thumbnail)
@@ -183,7 +185,7 @@ func TestQueueHandler_UploadPlotWithCategory(t *testing.T) {
 	require.Equal(t, eager, lazy)
 	// A cached read must not need to decode the source again.
 	require.NoError(t, os.WriteFile(original, []byte("invalid image"), 0600))
-	file, err = files.OpenPlotThumbnail(result.File.Path)
+	file, err = files.OpenPlotThumbnail(result.File.Path, 1)
 	require.NoError(t, err)
 	require.NoError(t, file.Close())
 }

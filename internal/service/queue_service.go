@@ -98,11 +98,13 @@ func (qs *QueueService) CreateTrainingTaskResult(ttID uint, file multipart.File,
 
 	fileTypeUint, _ := strconv.ParseUint(fileType, 9, 64)
 
+	status := tt.Status
 	ttr := &models.TrainingTaskResult{
 		File:           *fileModel,
 		Name:           name,
 		Description:    description,
 		Type:           models.TrainingTaskResultType(fileTypeUint),
+		TaskStatus:     &status,
 		TrainingTaskId: tt.ID,
 	}
 
@@ -110,7 +112,7 @@ func (qs *QueueService) CreateTrainingTaskResult(ttID uint, file multipart.File,
 		if category = strings.TrimSpace(category); category != "" {
 			ttr.Category = &category
 		}
-		preview, err := qs.FileService.OpenPlotThumbnail(fileModel.Path)
+		preview, err := qs.FileService.OpenPlotThumbnail(fileModel.Path, 1)
 		if err != nil {
 			log.Printf("Thumbnail unavailable for %s: %v", fileModel.Path, err)
 		} else {

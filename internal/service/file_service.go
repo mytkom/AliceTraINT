@@ -21,7 +21,7 @@ import (
 const DataURLPrefix = "/data/"
 
 type IFileService interface {
-	OpenPlotThumbnail(path string) (*os.File, error)
+	OpenPlotThumbnail(path string, density int) (*os.File, error)
 	SaveFile(file multipart.File, handler *multipart.FileHeader) (*models.File, error)
 	OpenFile(filepath string) (io.ReadCloser, func(io.ReadCloser), error)
 }
@@ -120,8 +120,8 @@ func (m *MockFileService) OpenFile(filepath string) (io.ReadCloser, func(io.Read
 	return nil, nil, args.Error(2)
 }
 
-func (m *MockFileService) OpenPlotThumbnail(path string) (*os.File, error) {
-	args := m.Called(path)
+func (m *MockFileService) OpenPlotThumbnail(path string, density int) (*os.File, error) {
+	args := m.Called(path, density)
 	file, _ := args.Get(0).(*os.File)
 	return file, args.Error(1)
 }

@@ -191,7 +191,7 @@ func TestQueueService_CreateTrainingTaskResult_Success(t *testing.T) {
 	description := "Test description"
 	fileType := "1"
 	mockFileModel := &models.File{Name: fileName, Model: gorm.Model{ID: 1}}
-	mockTask := &models.TrainingTask{Model: gorm.Model{ID: taskID}}
+	mockTask := &models.TrainingTask{Model: gorm.Model{ID: taskID}, Status: models.Benchmarking}
 	mockResult := &models.TrainingTaskResult{
 		Name:           fileName,
 		Description:    description,
@@ -201,7 +201,7 @@ func TestQueueService_CreateTrainingTaskResult_Success(t *testing.T) {
 	}
 
 	ut.TTRepo.On("GetByID", taskID).Return(mockTask, nil)
-	ut.FileService.On("OpenPlotThumbnail", mockFileModel.Path).Return(nil, errors.New("preview unavailable"))
+	ut.FileService.On("OpenPlotThumbnail", mockFileModel.Path, 1).Return(nil, errors.New("preview unavailable"))
 	ut.FileService.On("SaveFile", mock.Anything, mock.Anything).Return(mockFileModel, nil)
 	ut.TTRRepo.On("Create", mock.Anything).Return(nil)
 
@@ -213,6 +213,7 @@ func TestQueueService_CreateTrainingTaskResult_Success(t *testing.T) {
 	assert.Equal(t, mockResult.Name, result.Name)
 	assert.Equal(t, mockResult.Description, result.Description)
 	assert.Equal(t, "Custom", *result.Category)
+	assert.Equal(t, models.Benchmarking, *result.TaskStatus)
 	ut.TTRepo.AssertCalled(t, "GetByID", taskID)
 	ut.FileService.AssertCalled(t, "SaveFile", mock.Anything, mock.Anything)
 	ut.TTRRepo.AssertCalled(t, "Create", mock.Anything)
