@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <mask id="curved-cut">
+    <path fill="white" d="M2 43 24 4 46 43Z"/>
+    <path d="M17 32 24 18 31 29ZM15 46 20 35 29 33 34 46Z"/>
+    <path d="M3 36Q28 37 44 23" fill="none" stroke="black" stroke-width="5.5" stroke-linecap="round"/>
+  </mask>
+  <rect width="48" height="48" rx="10" fill="#1b3558"/>
+  <g transform="translate(4.8 4) scale(.8)">
+    <path fill="#fff" d="M0 0h48v48H0z" mask="url(#curved-cut)"/>
+    <circle cx="36" cy="28.8" r="3.2" fill="#a8d6ff"/>
+  </g>
+</svg>

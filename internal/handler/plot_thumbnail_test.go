@@ -50,6 +50,16 @@ func TestPlotThumbnail(t *testing.T) {
 	cached := request(name+"?thumbnail=1", tag)
 	require.Equal(t, http.StatusNotModified, cached.Code)
 	require.Empty(t, cached.Body.Bytes())
+	// High-resolution screens get a second, larger sidecar.
+	retina := request(name+"?thumbnail=2", "")
+	require.Equal(t, http.StatusOK, retina.Code)
+	config, err = jpeg.DecodeConfig(retina.Body)
+	require.NoError(t, err)
+	require.Equal(t, 384, config.Width)
+	require.Equal(t, 512, config.Height)
+	require.FileExists(t, filepath.Join(dir, name+".thumb@2x.jpg"))
+	require.Equal(t, http.StatusNotFound, request(name+".thumb@2x.jpg?thumbnail=1", "").Code)
+	require.Equal(t, "image/png", request(name+"?thumbnail=3", "").Header().Get("Content-Type"))
 	for _, path := range []string{"missing.png", "pion.onnx", "../outside.png"} {
 		require.Equal(t, http.StatusNotFound, request(path+"?thumbnail=1", "").Code)
 	}

@@ -201,7 +201,7 @@ func TestQueueService_CreateTrainingTaskResult_Success(t *testing.T) {
 	}
 
 	ut.TTRepo.On("GetByID", taskID).Return(mockTask, nil)
-	ut.FileService.On("OpenPlotThumbnail", mockFileModel.Path).Return(nil, errors.New("preview unavailable"))
+	ut.FileService.On("OpenPlotThumbnail", mockFileModel.Path, 1).Return(nil, errors.New("preview unavailable"))
 	ut.FileService.On("SaveFile", mock.Anything, mock.Anything).Return(mockFileModel, nil)
 	ut.TTRRepo.On("Create", mock.Anything).Return(nil)
 

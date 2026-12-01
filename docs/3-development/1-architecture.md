@@ -108,7 +108,7 @@ Handlers report errors as plain text, which HTMX shows in the page and API clien
 
 The routes that training modules call (`/training-machines/{id}/training-task` and the `/training-tasks/{id}/…` status and result routes) have no middleware of their own. Their handler checks the machine's secret key from the `Secret-Id` header and answers 401 if it does not match.
 
-Static files under `/static/` and `/docs/static/` are served without a login. Stored result files under `/data/` require a login and return 401 for unauthenticated requests. Adding `?thumbnail=1` to an image URL requests its JPEG preview through the same route.
+Static files under `/static/` and `/docs/static/` are served without a login. Stored result files under `/data/` require a login and return 401 for unauthenticated requests. Adding `?thumbnail=1` to an image URL requests its JPEG preview through the same route, and `?thumbnail=2` requests the larger preview for high-resolution screens.
 
 ## Login and sessions
 
@@ -126,7 +126,7 @@ The MonALISA run list is fetched on first use and kept in memory until the web a
 
 The Results atlas counts matching images in PostgreSQL and selects up to six per page. The category filter lists the categories stored for images in that task.
 
-Image uploads generate a JPEG up to 256 pixels on its longest edge beside the original in the configured data directory. The sidecar uses the original filename plus `.thumb.jpg`. On the first preview request for an older image, the same method creates a missing sidecar. Each app process serializes thumbnail creation and publishes completed files by atomic rename. Subsequent requests serve the saved JPEG. Browsers revalidate privately using its ETag. If a source exceeds 16 megapixels or cannot be decoded, the original upload remains available.
+Image uploads generate a JPEG up to 256 pixels on its longest edge beside the original in the configured data directory. The sidecar uses the original filename plus `.thumb.jpg`. The atlas offers a 512-pixel preview, `.thumb@2x.jpg`, to screens with more than one device pixel per CSS pixel, and the app creates it on the first request. On the first preview request for an older image, the same method creates a missing sidecar. Each app process serializes thumbnail creation and publishes completed files by atomic rename. Subsequent requests serve the saved JPEG. Browsers revalidate privately using its ETag. If a source exceeds 16 megapixels or cannot be decoded, the original upload remains available.
 
 ### How training dataset drafts work
 

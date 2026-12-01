@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"fmt"
 	"image"
 	_ "image/gif"
 	"image/jpeg"
@@ -18,12 +19,29 @@ import (
 
 var ErrPlotPreview = errors.New("plot cannot be decoded for preview")
 
+// PlotThumbnailSizes maps the density a preview is requested for to the
+// length of its longest edge. Density 2 serves high-resolution screens.
+var PlotThumbnailSizes = map[int]int{1: 256, 2: 512}
+
+func plotThumbnailSuffix(density int) string {
+	if density == 1 {
+		return ".thumb.jpg"
+	}
+	return fmt.Sprintf(".thumb@%dx.jpg", density)
+}
+
 // OpenPlotThumbnail reuses a JPEG stored beside an immutable upload.
 // Uploads and first reads of older plots share the same creation path.
-func (l *LocalFileService) OpenPlotThumbnail(storedPath string) (*os.File, error) {
+func (l *LocalFileService) OpenPlotThumbnail(storedPath string, density int) (*os.File, error) {
 	name, ok := strings.CutPrefix(storedPath, DataURLPrefix)
-	if !ok || !fs.ValidPath(name) || strings.HasSuffix(name, ".thumb.jpg") {
+	edge, known := PlotThumbnailSizes[density]
+	if !ok || !known || !fs.ValidPath(name) {
 		return nil, fs.ErrNotExist
+	}
+	for sidecar := range PlotThumbnailSizes {
+		if strings.HasSuffix(name, plotThumbnailSuffix(sidecar)) {
+			return nil, fs.ErrNotExist
+		}
 	}
 	switch strings.ToLower(path.Ext(name)) {
 	case ".png", ".jpg", ".jpeg", ".gif":
@@ -36,7 +54,7 @@ func (l *LocalFileService) OpenPlotThumbnail(storedPath string) (*os.File, error
 	}
 	//nolint:errcheck
 	defer root.Close()
-	dest := name + ".thumb.jpg"
+	dest := name + plotThumbnailSuffix(density)
 	if file, err := root.Open(dest); !errors.Is(err, fs.ErrNotExist) {
 		return file, err
 	}
@@ -64,8 +82,8 @@ func (l *LocalFileService) OpenPlotThumbnail(storedPath string) (*os.File, error
 	if err != nil {
 		return nil, ErrPlotPreview
 	}
-	longest := max(256, config.Width, config.Height)
-	thumb := image.NewRGBA(image.Rect(0, 0, max(1, 256*config.Width/longest), max(1, 256*config.Height/longest)))
+	longest := max(edge, config.Width, config.Height)
+	thumb := image.NewRGBA(image.Rect(0, 0, max(1, edge*config.Width/longest), max(1, edge*config.Height/longest)))
 	draw.Draw(thumb, thumb.Bounds(), image.White, image.Point{}, draw.Src)
 	draw.ApproxBiLinear.Scale(thumb, thumb.Bounds(), source, source.Bounds(), draw.Over, nil)
 

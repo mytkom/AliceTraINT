@@ -110,7 +110,7 @@ func (qs *QueueService) CreateTrainingTaskResult(ttID uint, file multipart.File,
 		if category = strings.TrimSpace(category); category != "" {
 			ttr.Category = &category
 		}
-		preview, err := qs.FileService.OpenPlotThumbnail(fileModel.Path)
+		preview, err := qs.FileService.OpenPlotThumbnail(fileModel.Path, 1)
 		if err != nil {
 			log.Printf("Thumbnail unavailable for %s: %v", fileModel.Path, err)
 		} else {

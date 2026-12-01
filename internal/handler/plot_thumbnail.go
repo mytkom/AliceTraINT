@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"strconv"
 
 	"github.com/mytkom/AliceTraINT/internal/service"
 )
@@ -12,11 +13,12 @@ import (
 func DataFiles(files *service.LocalFileService) http.Handler {
 	originals := http.StripPrefix(service.DataURLPrefix, http.FileServer(http.Dir(files.BasePath)))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("thumbnail") != "1" {
+		density, err := strconv.Atoi(r.URL.Query().Get("thumbnail"))
+		if _, known := service.PlotThumbnailSizes[density]; err != nil || !known {
 			originals.ServeHTTP(w, r)
 			return
 		}
-		file, err := files.OpenPlotThumbnail(r.URL.Path)
+		file, err := files.OpenPlotThumbnail(r.URL.Path, density)
 		if err != nil {
 			switch {
 			case errors.Is(err, fs.ErrNotExist):
