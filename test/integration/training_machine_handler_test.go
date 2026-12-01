@@ -30,7 +30,7 @@ func TestTrainingMachineHandler_Index(t *testing.T) {
 	ut.Router.ServeHTTP(rr, req)
 
 	assert.Equal(t, http.StatusOK, rr.Code)
-	assert.Contains(t, rr.Body.String(), "Training Machines")
+	assert.Contains(t, rr.Body.String(), "<h1>Training machines</h1>")
 }
 
 func TestTrainingMachineHandler_List(t *testing.T) {
@@ -76,7 +76,7 @@ func TestTrainingMachineHandler_ListOrder(t *testing.T) {
 		require.NoError(t, ut.TrainingMachine.Create(machine))
 	}
 	for sort, names := range map[string][]string{
-		"activity": {"alpha", "Beta", "Gamma"}, "unknown": {"alpha", "Beta", "Gamma"},
+		"activity": {"alpha", "Gamma", "Beta"}, "unknown": {"alpha", "Gamma", "Beta"},
 		"newest": {"Gamma", "alpha", "Beta"}, "oldest": {"Beta", "alpha", "Gamma"},
 		"updated": {"Beta", "alpha", "Gamma"}, "name-asc": {"alpha", "Beta", "Gamma"},
 		"name-desc": {"Gamma", "Beta", "alpha"},
@@ -191,10 +191,33 @@ func TestTrainingMachineHandler_Delete(t *testing.T) {
 	ut.Router.ServeHTTP(rr, req)
 
 	assert.Equal(t, http.StatusOK, rr.Code)
+	assert.Equal(t, "true", rr.Header().Get("HX-Refresh"))
 
 	deletedMachine, err := ut.TrainingMachine.GetByID(trainingMachine.ID)
 	assert.Error(t, err)
 	assert.Nil(t, deletedMachine)
+}
+
+func TestTrainingMachineHandler_DeleteOtherUsersMachineIsForbidden(t *testing.T) {
+	ut, cleanup := setupIntegrationTest(t)
+	defer cleanup()
+
+	owner := &models.User{CernPersonId: "1", Username: "owner", Email: "owner@example.com"}
+	other := &models.User{CernPersonId: "2", Username: "other", Email: "other@example.com"}
+	require.NoError(t, ut.User.Create(owner))
+	require.NoError(t, ut.User.Create(other))
+	machine := &models.TrainingMachine{Name: "Owned machine", UserId: owner.ID}
+	require.NoError(t, ut.TrainingMachine.Create(machine))
+
+	for id, status := range map[uint]int{machine.ID: http.StatusForbidden, machine.ID + 1: http.StatusNotFound} {
+		req := newRequest(t, "DELETE", fmt.Sprintf("/training-machines/%d", id), nil, "")
+		HTMXReq(req)
+		rr := addSessionCookie(t, ut.Auth, req, other.ID)
+		ut.Router.ServeHTTP(rr, req)
+		assert.Equal(t, status, rr.Code)
+	}
+	_, err := ut.TrainingMachine.GetByID(machine.ID)
+	assert.NoError(t, err)
 }
 
 func TestTrainingMachineHandler_Index_Unauthorized(t *testing.T) {

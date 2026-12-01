@@ -28,6 +28,7 @@ func DataFiles(files *service.LocalFileService) http.Handler {
 			}
 			return
 		}
+		//nolint:errcheck
 		defer file.Close()
 		info, err := file.Stat()
 		if err != nil {

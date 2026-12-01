@@ -57,10 +57,42 @@ func parseTaskListDate(params url.Values, key string) time.Time {
 	return time.Time{}
 }
 
+// listSort returns the requested sort order, or the first option when the
+// value is unknown. Tasks, datasets and machines share this rule.
+func listSort(r *http.Request, options []taskListOption, params url.Values) string {
+	sort := strings.TrimSpace(r.URL.Query().Get("sort"))
+	for _, option := range options[1:] {
+		if option.Value == sort {
+			params.Set("sort", sort)
+			return sort
+		}
+	}
+	return options[0].Value
+}
+
+// listOwnerID reads the Created by filter shared by tasks, datasets and
+// machines. Links saved from the former Show only mine checkbox still select
+// the signed-in user.
+func listOwnerID(r *http.Request, params url.Values) uint {
+	values := r.URL.Query()
+	var owner uint
+	if id, err := strconv.ParseUint(values.Get("owner"), 10, 32); err == nil {
+		owner = uint(id)
+	} else if !values.Has("owner") && utils.IsUserScoped(r) {
+		if user, ok := middleware.GetLoggedUser(r); ok && user != nil {
+			owner = user.ID
+		}
+	}
+	if owner != 0 {
+		params.Set("owner", strconv.FormatUint(uint64(owner), 10))
+	}
+	return owner
+}
+
 func taskListFilters(r *http.Request) (repository.TrainingTaskListQuery, url.Values, []taskListOption) {
 	values := r.URL.Query()
 	params := url.Values{}
-	for _, key := range []string{"name", "status", "from", "to", "sort"} {
+	for _, key := range []string{"name", "status", "from", "to"} {
 		if value := strings.TrimSpace(values.Get(key)); value != "" {
 			params.Set(key, value)
 		}
@@ -74,23 +106,12 @@ func taskListFilters(r *http.Request) (repository.TrainingTaskListQuery, url.Val
 		params.Set("page", strconv.Itoa(page))
 	}
 
-	for key, target := range map[string]*uint{"dataset": &query.DatasetID, "owner": &query.OwnerID} {
-		if id, err := strconv.ParseUint(values.Get(key), 10, 32); err == nil && id > 0 {
-			*target = uint(id)
-			params.Set(key, strconv.FormatUint(id, 10))
-		}
+	if id, err := strconv.ParseUint(values.Get("dataset"), 10, 32); err == nil && id > 0 {
+		query.DatasetID = uint(id)
+		params.Set("dataset", strconv.FormatUint(id, 10))
 	}
-
-	for _, option := range taskListSortOptions {
-		if option.Value == params.Get("sort") {
-			query.Sort = option.Value
-			break
-		}
-	}
-	if query.Sort == "" {
-		query.Sort = "newest"
-		params.Del("sort")
-	}
+	query.OwnerID = listOwnerID(r, params)
+	query.Sort = listSort(r, taskListSortOptions, params)
 
 	var statuses []taskListOption
 	for status := models.Failed; status <= models.Uploaded; status++ {
@@ -448,15 +469,18 @@ func InitTrainingTaskRoutes(mux *http.ServeMux, env *environment.Env, ccdbServic
 	authMw := middleware.NewAuthMw(env.IAuthService, true)
 	validateHtmxMw := middleware.NewValidateHTMXMw()
 	blockHtmxMw := middleware.NewBlockHTMXMw()
+	errorPageMw := middleware.NewErrorPageMw(errorPage(env))
 
 	mux.Handle(fmt.Sprintf("GET /%s", prefix), middleware.Chain(
 		http.HandlerFunc(tjh.Index),
+		errorPageMw,
 		blockHtmxMw,
 		authMw,
 	))
 
 	mux.Handle(fmt.Sprintf("GET /%s/{id}", prefix), middleware.Chain(
 		http.HandlerFunc(tjh.Show),
+		errorPageMw,
 		blockHtmxMw,
 		authMw,
 	))
@@ -474,6 +498,7 @@ func InitTrainingTaskRoutes(mux *http.ServeMux, env *environment.Env, ccdbServic
 
 	mux.Handle(fmt.Sprintf("GET /%s/new", prefix), middleware.Chain(
 		http.HandlerFunc(tjh.New),
+		errorPageMw,
 		blockHtmxMw,
 		authMw,
 	))

@@ -14,7 +14,6 @@ import (
 	"github.com/mytkom/AliceTraINT/internal/monalisa"
 	"github.com/mytkom/AliceTraINT/internal/service"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/mock"
 	"gorm.io/gorm"
 )
 
@@ -72,54 +71,6 @@ func newTrainingTaskService() (*service.TrainingTaskService, *trainingTaskServic
 			FileService:     fileService,
 			NNArch:          nnArch,
 		}
-}
-
-func TestTrainingTaskService_GetAll_Global(t *testing.T) {
-	// Arrange
-	ttService, ut := newTrainingTaskService()
-	userId := uint(1)
-	tdId := uint(1)
-	tmId := uint(1)
-	tts := []models.TrainingTask{
-		{Name: "task1", UserId: userId, Status: models.Queued, TrainingMachineId: nil, TrainingDatasetId: tdId, Configuration: ""},
-		{Name: "task2", UserId: userId, Status: models.Benchmarking, TrainingMachineId: &tmId, TrainingDatasetId: tdId, Configuration: ""},
-	}
-	ut.TTRepo.On("GetAll").Return(tts, nil)
-
-	// Act
-	tasks, err := ttService.GetAll(userId, false)
-
-	// Assert
-	assert.NoError(t, err)
-	ut.TTRepo.AssertCalled(t, "GetAll")
-	ut.TTRepo.AssertNotCalled(t, "GetAllUser", mock.Anything)
-	assert.Equal(t, 2, len(tasks))
-	assert.Equal(t, tts[0].Name, tasks[0].Name)
-	assert.Equal(t, tts[1].Name, tasks[1].Name)
-}
-
-func TestTrainingTaskService_GetAll_UserScoped(t *testing.T) {
-	// Arrange
-	ttService, ut := newTrainingTaskService()
-	userId := uint(1)
-	tdId := uint(1)
-	tmId := uint(1)
-	tts := []models.TrainingTask{
-		{Name: "task1", UserId: userId, Status: models.Queued, TrainingMachineId: nil, TrainingDatasetId: tdId, Configuration: ""},
-		{Name: "task2", UserId: userId, Status: models.Benchmarking, TrainingMachineId: &tmId, TrainingDatasetId: tdId, Configuration: ""},
-	}
-	ut.TTRepo.On("GetAllUser", userId).Return(tts, nil)
-
-	// Act
-	tasks, err := ttService.GetAll(userId, true)
-
-	// Assert
-	assert.NoError(t, err)
-	ut.TTRepo.AssertNotCalled(t, "GetAll")
-	ut.TTRepo.AssertCalled(t, "GetAllUser", userId)
-	assert.Equal(t, 2, len(tasks))
-	assert.Equal(t, tts[0].Name, tasks[0].Name)
-	assert.Equal(t, tts[1].Name, tasks[1].Name)
 }
 
 func TestTrainingTaskService_Create(t *testing.T) {

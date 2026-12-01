@@ -18,7 +18,6 @@ type TrainingTaskWithResults struct {
 
 type ITrainingTaskService interface {
 	Create(tm *models.TrainingTask) error
-	GetAll(loggedUserId uint, userScoped bool) ([]models.TrainingTask, error)
 	List(query repository.TrainingTaskListQuery) (repository.TrainingTaskPage, error)
 	FilterChoices(filter, search string, selected uint) ([]repository.TrainingTaskFilterChoice, error)
 	GetFieldGroups() []NNFieldGroup
@@ -64,25 +63,6 @@ func (s *TrainingTaskService) Create(tt *models.TrainingTask) error {
 	}
 
 	return nil
-}
-
-func (s *TrainingTaskService) GetAll(loggedUserId uint, userScoped bool) ([]models.TrainingTask, error) {
-	var trainingTasks []models.TrainingTask
-	var err error
-
-	if userScoped {
-		trainingTasks, err = s.TrainingTask.GetAllUser(loggedUserId)
-		if err != nil {
-			return nil, InternalError("get training tasks", err)
-		}
-	} else {
-		trainingTasks, err = s.TrainingTask.GetAll()
-		if err != nil {
-			return nil, InternalError("get training tasks", err)
-		}
-	}
-
-	return trainingTasks, nil
 }
 
 func (s *TrainingTaskService) List(query repository.TrainingTaskListQuery) (repository.TrainingTaskPage, error) {

@@ -27,7 +27,7 @@ describe('Training Machine Management', () => {
 
         cy.contains('a.task-name', testName).click();
         cy.contains('h1', testName).should('be.visible');
-        cy.contains('dd', 'Never Active').should('be.visible');
+        cy.contains('dd', 'Never active').should('be.visible');
         cy.get('input[name="secretKey"]').should('not.exist');
         cy.visit('/training-machines');
 
@@ -61,6 +61,33 @@ describe('Training Machine Management', () => {
         cy.contains('a', 'Clear').click();
         cy.get('select[name="sort"]').should('have.value', 'activity');
         cy.get('.task-name').should('have.length', 2);
+    });
+
+    it('shows the empty list after removing the last matching machine', () => {
+        const testName = generateUniqueName('last');
+        cy.contains('main a', 'Register Training Machine').click();
+        cy.get('input[name="name"]').type(testName);
+        cy.get('button[type="submit"]').click();
+        cy.get('#done-button').click();
+        cy.visit(`/training-machines?name=${testName}`);
+        cy.contains('tr', testName).contains('button', 'Remove').click();
+        cy.contains('[role="status"]', 'No training machines to show.').should('be.visible');
+        cy.get('#training-machine-listing table').should('not.exist');
+        cy.location('search').should('eq', `?name=${testName}`);
+    });
+
+    it('shows loading and failure feedback and recovers on the next request', () => {
+        cy.intercept({ pathname: '/training-machines/list', times: 1 }, {
+            statusCode: 500,
+            delay: 700,
+        }).as('failedList');
+        cy.reload();
+        cy.contains('[role="status"]', 'Loading training machines').should('be.visible');
+        cy.wait('@failedList');
+        cy.contains('[role="alert"]', 'Training machines could not be loaded.').should('be.visible');
+        cy.contains('button', 'Apply').click();
+        cy.contains('a', 'tm1').should('be.visible');
+        cy.get('.task-list-error').should('not.be.visible');
     });
 
     it('disallows submission without a name', () => {

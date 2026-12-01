@@ -23,7 +23,7 @@ Some uploads use the same file names for different particles, so the title insid
 
 ## ONNX files
 
-**ONNX Files** lists one model per particle, six in total. Click **Download** to save a model.
+**ONNX files** lists one model per particle, six in total. Click **Download** to save a model.
 
 | File | Particle | Name in CCDB |
 |---|---|---|
@@ -38,7 +38,7 @@ The number in the CCDB name is the particle's PDG code, with a leading `0` for t
 
 ## Logs
 
-The **Log Files** sidebar sits beside the plots on desktop and above them on narrow screens. It has two logs, standard output and standard error, for each step the training module runs. Click **Show** to open a log in the browser or **Download** to save it.
+The **Log files** sidebar sits beside the plots on desktop and above them on narrow screens. It has two logs, standard output and standard error, for each step the training module runs. Click **Show** to open a log in the browser or **Download** to save it.
 
 | Log | Step |
 |---|---|

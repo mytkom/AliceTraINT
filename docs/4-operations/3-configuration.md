@@ -10,7 +10,7 @@ The web app reads its configuration from environment variables when it starts. V
 | `DB_PORT` | `5432` | PostgreSQL port |
 | `DB_USER` | `user` | Database user |
 | `DB_PASSWORD` | `password` | Database password |
-| `DB_NAME` | `AliceTraINT_db` | Database name. `make run-test` adds `_test` to it |
+| `DB_NAME` | `AliceTraINT_db` | Database name |
 | `DB_SSLMODE` | `disable` | PostgreSQL `sslmode`, for example `verify-full` |
 | `DB_SSL_CERT_PATH` | empty | CA certificate used to verify the database server (PostgreSQL `sslrootcert`) |
 

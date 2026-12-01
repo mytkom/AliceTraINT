@@ -37,6 +37,9 @@ type IAuthService interface {
 	LogUser(sess session.Session, userId uint) error
 }
 
+// SessionCookieName is the cookie that carries the session ID.
+const SessionCookieName = "gosessionid"
+
 type AuthService struct {
 	config         *oauth2.Config
 	verifier       *oidc.IDTokenVerifier
@@ -46,7 +49,7 @@ type AuthService struct {
 }
 
 func NewAuthService(userRepo repository.UserRepository) *AuthService {
-	globalSessions, err := session.NewManager("memory", "gosessionid", 3600)
+	globalSessions, err := session.NewManager("memory", SessionCookieName, 3600)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -208,7 +211,7 @@ type AuthServiceMock struct {
 }
 
 func MockAuthService(userRepo repository.UserRepository) *AuthServiceMock {
-	globalSessions, err := session.NewManager("memory", "gosessionid", 3600)
+	globalSessions, err := session.NewManager("memory", SessionCookieName, 3600)
 	if err != nil {
 		log.Fatal(err)
 	}

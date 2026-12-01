@@ -33,27 +33,12 @@ var machineListSortOptions = append([]taskListOption{{"activity", "Last activity
 func machineListFilters(r *http.Request) (repository.TrainingMachineListQuery, url.Values) {
 	values := r.URL.Query()
 	params := url.Values{}
-	query := repository.TrainingMachineListQuery{Name: strings.TrimSpace(values.Get("name")), Sort: "activity"}
+	query := repository.TrainingMachineListQuery{
+		Name: strings.TrimSpace(values.Get("name")), Sort: listSort(r, machineListSortOptions, params),
+		OwnerID: listOwnerID(r, params),
+	}
 	if query.Name != "" {
 		params.Set("name", query.Name)
-	}
-	for _, option := range machineListSortOptions {
-		if option.Value == values.Get("sort") {
-			query.Sort = option.Value
-			params.Set("sort", query.Sort)
-			break
-		}
-	}
-	if id, err := strconv.ParseUint(values.Get("owner"), 10, 32); err == nil {
-		query.OwnerID = uint(id)
-	}
-	if !values.Has("owner") && utils.IsUserScoped(r) {
-		if user, ok := middleware.GetLoggedUser(r); ok && user != nil {
-			query.OwnerID = user.ID
-		}
-	}
-	if query.OwnerID != 0 {
-		params.Set("owner", strconv.FormatUint(uint64(query.OwnerID), 10))
 	}
 	return query, params
 }
@@ -228,6 +213,7 @@ func (h *TrainingMachineHandler) Delete(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	utils.HTMXRefresh(w)
 	w.WriteHeader(http.StatusOK)
 }
 
@@ -239,15 +225,18 @@ func InitTrainingMachineRoutes(mux *http.ServeMux, env *environment.Env, hasher 
 	authMw := middleware.NewAuthMw(env.IAuthService, true)
 	validateHtmxMw := middleware.NewValidateHTMXMw()
 	blockHtmxMw := middleware.NewBlockHTMXMw()
+	errorPageMw := middleware.NewErrorPageMw(errorPage(env))
 
 	mux.Handle(fmt.Sprintf("GET /%s", prefix), middleware.Chain(
 		http.HandlerFunc(tmh.Index),
+		errorPageMw,
 		blockHtmxMw,
 		authMw,
 	))
 
 	mux.Handle(fmt.Sprintf("GET /%s/{id}", prefix), middleware.Chain(
 		http.HandlerFunc(tmh.Show),
+		errorPageMw,
 		blockHtmxMw,
 		authMw,
 	))
@@ -265,6 +254,7 @@ func InitTrainingMachineRoutes(mux *http.ServeMux, env *environment.Env, hasher 
 
 	mux.Handle(fmt.Sprintf("GET /%s/new", prefix), middleware.Chain(
 		http.HandlerFunc(tmh.New),
+		errorPageMw,
 		blockHtmxMw,
 		authMw,
 	))

@@ -32,11 +32,13 @@ func (h *DocsHandler) Index(w http.ResponseWriter, r *http.Request) {
 	if len(groups) == 0 {
 		// No docs yet – fall back to the simple index page.
 		type TemplateData struct {
-			Title string
+			Title    string
+			SignedIn bool
 		}
 
 		err = h.ExecuteTemplate(w, "docs_index", TemplateData{
-			Title: "Documentation",
+			Title:    "Documentation",
+			SignedIn: signedIn(h.Env, w, r),
 		})
 		if err != nil {
 			writeError(w, r, http.StatusInternalServerError, "unexpected internal server error", err)
@@ -50,9 +52,10 @@ func (h *DocsHandler) Index(w http.ResponseWriter, r *http.Request) {
 
 func (h *DocsHandler) Show(w http.ResponseWriter, r *http.Request) {
 	type TemplateData struct {
-		Title  string
-		Doc    *service.Doc
-		Groups []service.DocGroup
+		Title    string
+		Doc      *service.Doc
+		Groups   []service.DocGroup
+		SignedIn bool
 	}
 
 	slug := r.PathValue("slug")
@@ -64,12 +67,7 @@ func (h *DocsHandler) Show(w http.ResponseWriter, r *http.Request) {
 	doc, err := h.Service.GetDoc(slug)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			err = h.ExecuteTemplate(w, "not-found", nil)
-			if err != nil {
-				writeError(w, r, http.StatusInternalServerError, "unexpected internal server error", err)
-				return
-			}
-			return
+			errorPage(h.Env)(w, r, http.StatusNotFound, "")
 		} else {
 			writeError(w, r, http.StatusInternalServerError, "unexpected internal server error", err)
 		}
@@ -83,9 +81,10 @@ func (h *DocsHandler) Show(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err = h.ExecuteTemplate(w, "docs_show", TemplateData{
-		Title:  doc.Title,
-		Doc:    doc,
-		Groups: groups,
+		Title:    doc.Title,
+		Doc:      doc,
+		Groups:   groups,
+		SignedIn: signedIn(h.Env, w, r),
 	})
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, "unexpected internal server error", err)
@@ -100,14 +99,17 @@ func InitDocsRoutes(mux *http.ServeMux, env *environment.Env) {
 	}
 
 	blockHtmxMw := middleware.NewBlockHTMXMw()
+	errorPageMw := middleware.NewErrorPageMw(errorPage(env))
 
 	mux.Handle("GET /docs", middleware.Chain(
 		http.HandlerFunc(dh.Index),
+		errorPageMw,
 		blockHtmxMw,
 	))
 
 	mux.Handle("GET /docs/{slug}", middleware.Chain(
 		http.HandlerFunc(dh.Show),
+		errorPageMw,
 		blockHtmxMw,
 	))
 }

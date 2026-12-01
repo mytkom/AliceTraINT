@@ -34,6 +34,7 @@ func (l *LocalFileService) OpenPlotThumbnail(storedPath string) (*os.File, error
 	if err != nil {
 		return nil, err
 	}
+	//nolint:errcheck
 	defer root.Close()
 	dest := name + ".thumb.jpg"
 	if file, err := root.Open(dest); !errors.Is(err, fs.ErrNotExist) {
@@ -50,6 +51,7 @@ func (l *LocalFileService) OpenPlotThumbnail(storedPath string) (*os.File, error
 	if err != nil {
 		return nil, err
 	}
+	//nolint:errcheck
 	defer file.Close()
 	config, _, err := image.DecodeConfig(file)
 	if err != nil || config.Width < 1 || config.Height < 1 || config.Width > 16_000_000/config.Height {
@@ -73,6 +75,7 @@ func (l *LocalFileService) OpenPlotThumbnail(storedPath string) (*os.File, error
 	if err != nil {
 		return nil, err
 	}
+	//nolint:errcheck
 	defer root.Remove(temp)
 	encodeErr := jpeg.Encode(out, thumb, &jpeg.Options{Quality: 72})
 	if err := errors.Join(encodeErr, out.Close()); err != nil {

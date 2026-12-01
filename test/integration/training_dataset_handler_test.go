@@ -281,7 +281,7 @@ func TestTrainingDatasetHandler_ShowGroupedRunPages(t *testing.T) {
 	assert.Contains(t, second, "LHC25h3c")
 	assert.NotContains(t, second, `rel="next"`)
 	assert.Contains(t, request("GET", "?page=3", http.StatusOK), "No runs on this page.")
-	request("DELETE", "", http.StatusOK)
+	request("DELETE", "", http.StatusForbidden)
 	request("GET", "", http.StatusOK)
 	require.NoError(t, ut.TrainingDataset.Delete(owner.ID, dataset.ID))
 	request("GET", "", http.StatusNotFound)
@@ -471,9 +471,59 @@ func TestTrainingDatasetHandler_Delete(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, rr.Code)
 
-	deletedMachine, err := ut.TrainingMachine.GetByID(trainingDataset.ID)
-	assert.Error(t, err)
-	assert.Nil(t, deletedMachine)
+	_, err = ut.TrainingDataset.GetByID(trainingDataset.ID)
+	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
+}
+
+func TestTrainingDatasetHandler_DeleteOtherUsersDatasetIsForbidden(t *testing.T) {
+	ut, cleanup := setupIntegrationTest(t)
+	defer cleanup()
+
+	owner := &models.User{CernPersonId: "1", Username: "owner", Email: "owner@example.com"}
+	other := &models.User{CernPersonId: "2", Username: "other", Email: "other@example.com"}
+	require.NoError(t, ut.User.Create(owner))
+	require.NoError(t, ut.User.Create(other))
+	dataset := models.TrainingDataset{Name: "Owned dataset", UserId: owner.ID}
+	require.NoError(t, ut.TrainingDataset.Create(&dataset))
+
+	for id, status := range map[uint]int{dataset.ID: http.StatusForbidden, dataset.ID + 1: http.StatusNotFound} {
+		req, err := http.NewRequest("DELETE", fmt.Sprintf("/training-datasets/%d", id), nil)
+		require.NoError(t, err)
+		HTMXReq(req)
+		rr := addSessionCookie(t, ut.Auth, req, other.ID)
+		ut.Router.ServeHTTP(rr, req)
+		assert.Equal(t, status, rr.Code)
+	}
+	_, err := ut.TrainingDataset.GetByID(dataset.ID)
+	assert.NoError(t, err)
+}
+
+func TestTrainingDatasetHandler_RemovedDatasetNameCanBeReused(t *testing.T) {
+	ut, cleanup := setupIntegrationTest(t)
+	defer cleanup()
+
+	user := &models.User{CernPersonId: "1", Username: "owner", Email: "owner@example.com"}
+	require.NoError(t, ut.User.Create(user))
+	removed := models.TrainingDataset{Name: "Reused name", UserId: user.ID}
+	require.NoError(t, ut.TrainingDataset.Create(&removed))
+	task := models.TrainingTask{Name: "Task", UserId: user.ID, TrainingDatasetId: removed.ID}
+	require.NoError(t, ut.TrainingTask.Create(&task))
+
+	duplicate := models.TrainingDataset{Name: "Reused name", UserId: user.ID}
+	assert.ErrorIs(t, ut.TrainingDataset.Create(&duplicate), gorm.ErrDuplicatedKey)
+	require.NoError(t, ut.TrainingDataset.Delete(user.ID, removed.ID))
+	replacement := models.TrainingDataset{Name: "Reused name", UserId: user.ID}
+	require.NoError(t, ut.TrainingDataset.Create(&replacement))
+
+	// The task keeps its removed dataset, marked so it is not mistaken for the replacement.
+	req, err := http.NewRequest("GET", "/training-tasks/list", nil)
+	require.NoError(t, err)
+	HTMXReq(req)
+	rr := addSessionCookie(t, ut.Auth, req, user.ID)
+	ut.Router.ServeHTTP(rr, req)
+	require.Equal(t, http.StatusOK, rr.Code)
+	assert.Contains(t, rr.Body.String(), `<td class="task-dataset-deleted">Reused name (removed)</td>`)
+	assert.NotContains(t, rr.Body.String(), fmt.Sprintf(`href="/training-datasets/%d"`, replacement.ID))
 }
 
 func TestTrainingDatasetHandler_ExploreDirectory_Success(t *testing.T) {
@@ -793,4 +843,31 @@ func TestTrainingDatasetHandler_ExploreDirectory_Unauthorized(t *testing.T) {
 
 func TestTrainingDatasetHandler_FindAods_Unauthorized(t *testing.T) {
 	testUnauthorized(t, "POST", "/training-datasets/drafts", nil)
+}
+
+func TestTrainingDatasetHandler_ListSortsNamesWithoutCase(t *testing.T) {
+	ut, cleanup := setupIntegrationTest(t)
+	defer cleanup()
+
+	user := &models.User{CernPersonId: "12345", Username: "user1"}
+	require.NoError(t, ut.User.Create(user))
+	for _, name := range []string{"beta", "Alpha", "Gamma"} {
+		require.NoError(t, ut.TrainingDataset.Create(&models.TrainingDataset{Name: name, UserId: user.ID}))
+	}
+	for sort, names := range map[string][]string{
+		"name-asc": {"Alpha", "beta", "Gamma"}, "name-desc": {"Gamma", "beta", "Alpha"},
+	} {
+		req, err := http.NewRequest("GET", "/training-datasets/list?sort="+sort, nil)
+		require.NoError(t, err)
+		HTMXReq(req)
+		rr := addSessionCookie(t, ut.Auth, req, user.ID)
+		ut.Router.ServeHTTP(rr, req)
+		require.Equal(t, http.StatusOK, rr.Code)
+		previous := -1
+		for _, name := range names {
+			index := strings.Index(rr.Body.String(), ">"+name+"</a>")
+			require.Greater(t, index, previous, sort+" "+name)
+			previous = index
+		}
+	}
 }

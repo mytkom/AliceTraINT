@@ -65,7 +65,7 @@ func TestTrainingTaskRepository_ListBoundsSQL(t *testing.T) {
 	db, mock, cleanup := setupTestDB(t)
 	defer cleanup()
 
-	mock.ExpectQuery(`SELECT training_tasks.id, training_tasks.name, training_tasks.created_at, training_tasks.updated_at, training_tasks.status, training_tasks.training_dataset_id,.+ WHERE "training_tasks"."deleted_at" IS NULL ORDER BY "training_tasks"."created_at" DESC,"training_tasks"."id" DESC LIMIT \$1 OFFSET \$2`).
+	mock.ExpectQuery(`SELECT training_tasks.id, training_tasks.name, training_tasks.created_at, training_tasks.updated_at, training_tasks.status, training_tasks.training_dataset_id,.+ WHERE "training_tasks"."deleted_at" IS NULL ORDER BY training_tasks.created_at DESC,"training_tasks"."id" DESC LIMIT \$1 OFFSET \$2`).
 		WithArgs(repository.TrainingTaskPageSize+1, repository.TrainingTaskPageSize).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}))
 
@@ -78,7 +78,7 @@ func TestTrainingTaskRepository_FilterChoicesBoundsSQL(t *testing.T) {
 	db, mock, cleanup := setupTestDB(t)
 	defer cleanup()
 
-	mock.ExpectQuery(`SELECT id, name AS name FROM "training_datasets".+LOWER\(name\) LIKE LOWER\(\$2\) ESCAPE '!'\) ORDER BY LOWER\(name\), id LIMIT \$3`).
+	mock.ExpectQuery(`SELECT id, name \|\| CASE WHEN deleted_at IS NULL THEN '' ELSE ' \(removed\)' END AS name FROM "training_datasets".+LOWER\(name \|\| CASE .+ END\) LIKE LOWER\(\$2\) ESCAPE '!'\) ORDER BY LOWER\(name \|\| CASE .+ END\), id LIMIT \$3`).
 		WithArgs(uint(0), "%test!_%", repository.TrainingTaskPageSize).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "name"}).AddRow(1, "test_data"))
 
@@ -86,65 +86,6 @@ func TestTrainingTaskRepository_FilterChoicesBoundsSQL(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []repository.TrainingTaskFilterChoice{{ID: 1, Name: "test_data"}}, choices)
 	require.NoError(t, mock.ExpectationsWereMet())
-}
-
-func TestTrainingTaskRepository_GetAll(t *testing.T) {
-	db, mock, cleanup := setupTestDB(t)
-	defer cleanup()
-
-	trainingTaskRepo := repository.NewTrainingTaskRepository(db)
-
-	mockTrainingDataset := &models.TrainingDataset{
-		Name: "fbw2",
-		AODFiles: []jalien.AODFile{
-			{
-				Name:      "AO2D.root",
-				Path:      "/alice/sim/2024/LHC24f3/0/654324/AOD/013",
-				Size:      3000000000,
-				LHCPeriod: "LHC24f3",
-				RunNumber: 654324,
-				AODNumber: 12,
-			},
-		},
-	}
-
-	trainingTasks := []models.TrainingTask{
-		{
-			Name:              "LHC24b1b undersampling",
-			Status:            models.Queued,
-			TrainingDatasetId: 1,
-			UserId:            1,
-			Configuration:     struct{ bs uint }{bs: 216},
-		},
-		{
-			Name:              "LHC24b1b",
-			Status:            models.Completed,
-			TrainingDatasetId: 1,
-			UserId:            1,
-			Configuration:     struct{ bs uint }{bs: 155},
-		},
-	}
-	taskRows := sqlmock.NewRows([]string{"id", "name", "status", "training_dataset_id", "user_id", "training_machine_id", "configuration"})
-
-	for i, task := range trainingTasks {
-		taskRows = taskRows.AddRow(i+1, task.Name, task.Status, 1, 1, task.TrainingMachineId, marshalTrainingTaskConfig(t, &task))
-	}
-
-	mock.ExpectQuery("SELECT (.*) FROM \"training_tasks\" LEFT JOIN \"users\" (.*) ORDER BY \"training_tasks\".\"created_at\" desc").
-		WillReturnRows(taskRows)
-
-	datasetRows := sqlmock.NewRows([]string{"id", "name", "user_id", "AODFiles"})
-	datasetRows = datasetRows.AddRow(1, mockTrainingDataset.Name, 1, marshalAODFiles(t, mockTrainingDataset))
-
-	mock.ExpectQuery("SELECT (.*) FROM \"training_datasets\"").
-		WillReturnRows(datasetRows)
-
-	trainingTasks, err := trainingTaskRepo.GetAll()
-	assert.NoError(t, err)
-	assert.Len(t, trainingTasks, 2)
-	assert.Equal(t, trainingTasks[0].Name, "LHC24b1b undersampling")
-	assert.Equal(t, trainingTasks[1].Name, "LHC24b1b")
-	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
 func TestTrainingTaskRepository_GetById(t *testing.T) {

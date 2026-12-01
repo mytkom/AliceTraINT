@@ -1,10 +1,11 @@
 # Local development
 
-You can run the web app on your own computer with Docker Compose, directly with Go, or with a test login that skips CERN SSO. Every way needs a GRID certificate, because the web app does not start without one.
+You can run the web app on your own computer with Docker Compose, directly with Go, or as a test app with a fake login and fake CERN services. The first two need a GRID certificate, because the web app does not start without one.
 
 ## Requirements
 
 - Go 1.25 and a C compiler (the tests use SQLite through cgo).
+- For the test app and browser tests: the PostgreSQL 16 server programs (`initdb`, `pg_ctl` and `createdb`) and Node.js 22.
 - Docker with Docker Compose.
 - A GRID certificate exported without a password as `gridCertificate.p12`.
 - For a real login: an application in the [CERN Application Portal](https://application-portal.web.cern.ch/) with `http://localhost:8088/callback` as a redirect URI. Membership of `wut-alice-pidml` gives access to the production application.
@@ -66,15 +67,16 @@ The web app migrates the database on startup. On the first start without `JALIEN
 
 ## Running without CERN SSO
 
-`make run-test` starts the web app with a test login and seeded data, which is the quickest way to work on pages:
+`make run-test` starts the test app, which is the quickest way to work on pages. Install the browser dependencies once, then start it:
 
 ```bash
+npm ci
 make run-test
 ```
 
-It creates a separate database named after `DB_NAME` with `_test` added, fills it with two users and example datasets, machines and tasks, and drops it when you stop the web app with Ctrl+C. An existing database with that name is dropped first.
+It creates a throwaway PostgreSQL cluster under `/tmp` and fills it with two users, example datasets, machines and tasks, and large lists and galleries for paging. The web app uses its real handlers and templates, with fakes for CERN SSO, JAliEn, MonALISA and CCDB, so you need no `.env`, GRID certificate or network access. The command prints the app's address on a free port of `127.0.0.1` and removes the cluster when you stop it with Ctrl+C.
 
-Open `http://localhost:8088/login` to log in as the first user, Albert Einstein, or `http://localhost:8088/login?userId=2` to log in as Niels Bohr. The test mode replaces only the login: it still needs the database, the GRID certificate and network access to JAliEn, MonALISA and CCDB for the pages that use them.
+Open `<printed address>/login` to log in as the first user, Albert Einstein, or `<printed address>/login?userId=2` to log in as Niels Bohr. The fake GRID offers a few directories under `/alice/sim/`.
 
 ## Tests and linting
 
@@ -86,7 +88,13 @@ make test
 
 The tests use an in-memory SQLite database and mocked external services, so they need no PostgreSQL and no network. `internal/service/docs_service_test.go` also checks every internal link, anchor and image in `docs/`.
 
-The Cypress tests in `cypress/e2e/` drive a browser against `make run-test` at `http://localhost:8088`. Start `make run-test`, then run `cypress run` from the repository root.
+The Cypress tests in `cypress/e2e/` drive a browser against the same test app. This command starts a fresh test app, runs every spec and stops it:
+
+```bash
+npm run test:e2e
+```
+
+`test/browser/README.md` in the repository describes the browser tests, running a single spec and the frontend performance baseline.
 
 Lint with `make lint`. It needs golangci-lint; CI uses version 1.64.8:
 
@@ -95,14 +103,14 @@ go install github.com/golangci/golangci-lint/cmd/golangci-lint@v1.64.8
 make lint
 ```
 
-GitHub Actions runs the Go tests and golangci-lint on every pull request to `master`. Cypress does not run in CI.
+GitHub Actions runs the Go tests, the Cypress tests and golangci-lint on every pull request to `master`.
 
 ## Project layout
 
 | Path | Contents |
 |---|---|
 | `cmd/AliceTraINT/` | The web app's entry point |
-| `cmd/AliceTraINT_test/` | The web app with the test login and seeded data (`make run-test`) |
+| `cmd/AliceTraINT_test/` | The test app with seeded data and fake CERN services (`make run-test`) |
 | `cmd/aod_batcher/` | Command-line tool that writes batches of AOD file lists for dataset creation |
 | `cmd/chroma-css/` | Generates `static/css/chroma.css` (`make chroma-css`) |
 | `internal/` | The web app's packages; see [Architecture](/docs/architecture) |

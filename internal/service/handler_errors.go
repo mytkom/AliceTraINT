@@ -124,6 +124,15 @@ func (e *ErrHandlerNotFound) Error() string {
 	return fmt.Sprintf("%s not found", e.Resource)
 }
 
+// ErrHandlerForbidden reports an action on another user's record.
+type ErrHandlerForbidden struct {
+	Msg string
+}
+
+func (e *ErrHandlerForbidden) Error() string {
+	return e.Msg
+}
+
 var (
 	errMsgNotUnique = "must be unique"
 	errMsgMissing   = "missing"
