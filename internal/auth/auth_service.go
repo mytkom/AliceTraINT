@@ -2,9 +2,6 @@ package auth
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
-	"log"
 	"net/http"
 	"os"
 	"strconv"
@@ -13,13 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/mytkom/AliceTraINT/internal/db/models"
 	"github.com/mytkom/AliceTraINT/internal/db/repository"
-	"github.com/thomasdarimont/go-kc-example/session"
-	_ "github.com/thomasdarimont/go-kc-example/session_memory"
 	"golang.org/x/oauth2"
-)
-
-const (
-	loggedUserIdQuery string = "loggedUserId"
 )
 
 type UserInfo struct {
@@ -34,27 +25,18 @@ type IAuthService interface {
 	LoginHandler(w http.ResponseWriter, r *http.Request)
 	CallbackHandler(w http.ResponseWriter, r *http.Request)
 	GetAuthorizedUser(w http.ResponseWriter, r *http.Request) (*models.User, error)
-	LogUser(sess session.Session, userId uint) error
+	LoadAndSave(next http.Handler) http.Handler
 }
 
-// SessionCookieName is the cookie that carries the session ID.
-const SessionCookieName = "gosessionid"
+const oauthStateKey = "auth-state"
 
 type AuthService struct {
-	config         *oauth2.Config
-	verifier       *oidc.IDTokenVerifier
-	userRepo       repository.UserRepository
-	state          string
-	GlobalSessions *session.Manager
+	sessions
+	config   *oauth2.Config
+	verifier *oidc.IDTokenVerifier
 }
 
 func NewAuthService(userRepo repository.UserRepository) *AuthService {
-	globalSessions, err := session.NewManager("memory", SessionCookieName, 3600)
-	if err != nil {
-		log.Fatal(err)
-	}
-	go globalSessions.GC()
-
 	configURL := os.Getenv("CERN_REALM_URL")
 	ctx := context.Background()
 
@@ -69,6 +51,7 @@ func NewAuthService(userRepo repository.UserRepository) *AuthService {
 	verifier := provider.Verifier(oidcConfig)
 
 	return &AuthService{
+		sessions: newSessions(userRepo),
 		config: &oauth2.Config{
 			ClientID:     os.Getenv("CERN_CLIENT_ID"),
 			ClientSecret: os.Getenv("CERN_CLIENT_SECRET"),
@@ -76,60 +59,25 @@ func NewAuthService(userRepo repository.UserRepository) *AuthService {
 			Scopes:       []string{oidc.ScopeOpenID, "profile", "email"},
 			Endpoint:     provider.Endpoint(),
 		},
-		verifier:       verifier,
-		userRepo:       userRepo,
-		state:          "auth-state",
-		GlobalSessions: globalSessions,
+		verifier: verifier,
 	}
-}
-
-func (a *AuthService) GetAuthorizedUser(w http.ResponseWriter, r *http.Request) (*models.User, error) {
-	sess := a.GlobalSessions.SessionStart(w, r)
-	loggedUserId := sess.Get(loggedUserIdQuery)
-	if loggedUserId != nil {
-		loggedUser, err := a.userRepo.GetByID(loggedUserId.(uint))
-		if err != nil {
-			return nil, err
-		}
-		return loggedUser, nil
-	}
-
-	return nil, fmt.Errorf("user not logged in")
-}
-
-func (a *AuthService) LogUser(sess session.Session, userId uint) error {
-	return sess.Set(loggedUserIdQuery, userId)
 }
 
 func (a *AuthService) LoginHandler(w http.ResponseWriter, r *http.Request) {
-	sess := a.GlobalSessions.SessionStart(w, r)
-	oauthState := uuid.New().String()
-	err := sess.Set(a.state, oauthState)
-	if err != nil {
-		http.Error(w, "Failed to set session", http.StatusInternalServerError)
-	}
-
-	//checking the userinfo in the session. If it is nil, then the user is not authenticated yet
-	userInfo := sess.Get("userinfo")
-	if userInfo == nil {
-		http.Redirect(w, r, a.config.AuthCodeURL(oauthState), http.StatusFound)
+	// A signed-in user does not need to visit CERN SSO again.
+	if _, err := a.GetAuthorizedUser(w, r); err == nil {
+		http.Redirect(w, r, "/", http.StatusFound)
 		return
 	}
 
-	//just redirect the user to any other page
-	http.Redirect(w, r, "/", http.StatusFound)
+	oauthState := uuid.New().String()
+	a.manager.Put(r.Context(), oauthStateKey, oauthState)
+	http.Redirect(w, r, a.config.AuthCodeURL(oauthState), http.StatusFound)
 }
 
 func (a *AuthService) CallbackHandler(w http.ResponseWriter, r *http.Request) {
-	sess := a.GlobalSessions.SessionStart(w, r)
-
-	state := sess.Get(a.state)
-
-	if state == nil {
-		http.Error(w, "state did not match", http.StatusBadRequest)
-		return
-	}
-	if r.URL.Query().Get("state") != state.(string) {
+	state := a.manager.PopString(r.Context(), oauthStateKey)
+	if state == "" || r.URL.Query().Get("state") != state {
 		http.Error(w, "state did not match", http.StatusBadRequest)
 		return
 	}
@@ -152,26 +100,13 @@ func (a *AuthService) CallbackHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resp := struct {
-		OAuth2Token   *oauth2.Token
-		IDTokenClaims *json.RawMessage
-	}{oauth2Token, new(json.RawMessage)}
-
-	err = idToken.Claims(&resp.IDTokenClaims)
-	if err != nil {
+	tokenClaims := &UserInfo{}
+	if err := idToken.Claims(tokenClaims); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
-	tokenClaims := &UserInfo{}
-
-	err = json.Unmarshal(*resp.IDTokenClaims, tokenClaims)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-
-	var user *models.User
-	user, err = a.userRepo.GetByCernPersonId(tokenClaims.CernPersonId)
+	user, err := a.userRepo.GetByCernPersonId(tokenClaims.CernPersonId)
 	if err != nil {
 		user = &models.User{
 			CernPersonId: tokenClaims.CernPersonId,
@@ -181,24 +116,15 @@ func (a *AuthService) CallbackHandler(w http.ResponseWriter, r *http.Request) {
 			Email:        tokenClaims.Email,
 		}
 
-		err = a.userRepo.Create(user)
-		if err != nil {
+		if err := a.userRepo.Create(user); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
 		}
 	}
 
-	//storing the token and the info of the user in session memory
-	err = sess.Set("rawIDToken", rawIDToken)
-	if err != nil {
+	if err := a.logUser(r.Context(), user.ID); err != nil {
 		http.Error(w, "Failed to set session", http.StatusInternalServerError)
-	}
-	err = sess.Set("userinfo", resp.IDTokenClaims)
-	if err != nil {
-		http.Error(w, "Failed to set session", http.StatusInternalServerError)
-	}
-	err = a.LogUser(sess, user.ID)
-	if err != nil {
-		http.Error(w, "Failed to set session", http.StatusInternalServerError)
+		return
 	}
 
 	http.Redirect(w, r, "/", http.StatusFound)
@@ -206,71 +132,47 @@ func (a *AuthService) CallbackHandler(w http.ResponseWriter, r *http.Request) {
 
 // AuthService without external SSO (for testing purposes)
 type AuthServiceMock struct {
-	GlobalSessions *session.Manager
-	userRepo       repository.UserRepository
+	sessions
 }
 
 func MockAuthService(userRepo repository.UserRepository) *AuthServiceMock {
-	globalSessions, err := session.NewManager("memory", SessionCookieName, 3600)
-	if err != nil {
-		log.Fatal(err)
-	}
-	go globalSessions.GC()
-
-	return &AuthServiceMock{
-		GlobalSessions: globalSessions,
-		userRepo:       userRepo,
-	}
+	return &AuthServiceMock{sessions: newSessions(userRepo)}
 }
 
-func (a *AuthServiceMock) GetAuthorizedUser(w http.ResponseWriter, r *http.Request) (*models.User, error) {
-	sess := a.GlobalSessions.SessionStart(w, r)
-	loggedUserId := sess.Get(loggedUserIdQuery)
-	if loggedUserId != nil {
-		loggedUser, err := a.userRepo.GetByID(loggedUserId.(uint))
-		if err != nil {
-			return nil, err
-		}
-		return loggedUser, nil
-	}
-
-	return nil, fmt.Errorf("user not logged in")
-}
-
-func (a *AuthServiceMock) LogUser(sess session.Session, userId uint) error {
-	return sess.Set(loggedUserIdQuery, userId)
-}
-
+// LoginHandler signs in the user given by the userId query parameter, or the
+// first user.
 func (a *AuthServiceMock) LoginHandler(w http.ResponseWriter, r *http.Request) {
-	sess := a.GlobalSessions.SessionStart(w, r)
-
-	var userId uint
-	var err error
-
-	// get user id to log in from path
-	userIdStr := r.URL.Query().Get("userId")
-	if userIdStr != "" {
-		uId, err := strconv.ParseUint(userIdStr, 10, 32)
+	userId := uint64(1)
+	if userIdStr := r.URL.Query().Get("userId"); userIdStr != "" {
+		var err error
+		userId, err = strconv.ParseUint(userIdStr, 10, 32)
 		if err != nil {
-			log.Panic(err.Error())
+			http.Error(w, "invalid userId", http.StatusBadRequest)
+			return
 		}
-		userId = uint(uId)
-	} else {
-		// default to user with id 1
-		userId = uint(1)
 	}
 
-	// log in in session
-	err = a.LogUser(sess, userId)
-	if err != nil {
-		log.Panic(err.Error())
+	if err := a.logUser(r.Context(), uint(userId)); err != nil {
+		http.Error(w, "Failed to set session", http.StatusInternalServerError)
+		return
 	}
 
-	// redirect to home page
 	http.Redirect(w, r, "/", http.StatusFound)
 }
 
 // for interface completeness
 func (a *AuthServiceMock) CallbackHandler(w http.ResponseWriter, r *http.Request) {
 	a.LoginHandler(w, r)
+}
+
+// NewSession returns the token of a session signed in as userID, for tests
+// that send requests without visiting the login page.
+func (a *AuthServiceMock) NewSession(userID uint) (string, error) {
+	ctx, err := a.manager.Load(context.Background(), "")
+	if err != nil {
+		return "", err
+	}
+	a.manager.Put(ctx, loggedUserIDKey, userID)
+	token, _, err := a.manager.Commit(ctx)
+	return token, err
 }
