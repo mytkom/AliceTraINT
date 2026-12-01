@@ -38,7 +38,7 @@ type MockedServices struct {
 
 type IntegrationTestUtils struct {
 	*environment.Env
-	Router *http.ServeMux
+	Router http.Handler
 	*MockedServices
 }
 
@@ -90,7 +90,7 @@ func mockRouter(db *gorm.DB, cfg *config.Config) *IntegrationTestUtils {
 
 	return &IntegrationTestUtils{
 		Env:    env,
-		Router: mux,
+		Router: auth.LoadAndSave(mux),
 		MockedServices: &MockedServices{
 			CCDB:        ccdbService,
 			JAliEn:      jalienService,
@@ -124,18 +124,12 @@ func setupIntegrationTest(t *testing.T) (*IntegrationTestUtils, func()) {
 	return testUtils, cleanup
 }
 
-func addSessionCookie(t *testing.T, auth *auth.AuthServiceMock, req *http.Request, userId uint) *httptest.ResponseRecorder {
-	rr := httptest.NewRecorder()
-	sess := auth.GlobalSessions.SessionStart(rr, req)
-	assert.NoError(t, auth.LogUser(sess, userId))
+func addSessionCookie(t *testing.T, authService *auth.AuthServiceMock, req *http.Request, userId uint) *httptest.ResponseRecorder {
+	token, err := authService.NewSession(userId)
+	assert.NoError(t, err)
+	req.AddCookie(&http.Cookie{Name: auth.SessionCookieName, Value: token})
 
-	cookie := &http.Cookie{
-		Name:  "gosessionid",
-		Value: sess.SessionID(),
-	}
-	req.AddCookie(cookie)
-
-	return rr
+	return httptest.NewRecorder()
 }
 
 func HTMXReq(r *http.Request) {

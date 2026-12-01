@@ -80,14 +80,14 @@ Each group of routes (training datasets, training tasks, training machines, the 
 
 A middleware is a function that takes an HTTP handler and returns a new handler, which does its own work before or after calling the one it wraps (`internal/middleware/middleware.go`). Work that many routes share, such as logging, the login check, the HTMX checks and caching, is written once as a middleware. `middleware.Chain` wraps a handler in the middleware it needs, so each route states its checks in one place and handlers contain only the logic of their page.
 
-Every request passes through `LogMw` and `RecoverMw`, which log the request and turn a panic into a 500 response. The router then chooses the middleware for the route. The diagram shows the routes that end in a handler; static files, stored results and login are described below it. The last three steps are the usual path, and some handlers skip them: the landing page and the docs never reach the database.
+Every request passes through `LogMw` and `RecoverMw`, which log the request and turn a panic into a 500 response, and then through the session middleware `LoadAndSave`, which loads the session and saves changes to it. The router then chooses the middleware for the route. The diagram shows the routes that end in a handler; static files, stored results and login are described below it. The last three steps are the usual path, and some handlers skip them: the landing page and the docs never reach the database.
 
 ```mermaid
 flowchart TD
   accTitle: Request middleware
-  accDescr: A request passes LogMw and RecoverMw, then the router. Routes for training datasets, tasks and machines pass AuthMw, then BlockHTMXMw and ErrorPageMw for full pages or ValidateHTMXMw for partials and file browser changes, and CacheMw on the directory listing route, before the handler. JSON lookups go from AuthMw straight to the handler. The landing page and the docs pass only BlockHTMXMw and ErrorPageMw. Queue routes go straight to the handler. The handler calls a service, which uses a repository to reach the database.
+  accDescr: A request passes LogMw, RecoverMw and the session middleware LoadAndSave, then the router. Routes for training datasets, tasks and machines pass AuthMw, then BlockHTMXMw and ErrorPageMw for full pages or ValidateHTMXMw for partials and file browser changes, and CacheMw on the directory listing route, before the handler. JSON lookups go from AuthMw straight to the handler. The landing page and the docs pass only BlockHTMXMw and ErrorPageMw. Queue routes go straight to the handler. The handler calls a service, which uses a repository to reach the database.
 
-  request([Request]) --> log[LogMw] --> recover[RecoverMw] --> router[Router]
+  request([Request]) --> log[LogMw] --> recover[RecoverMw] --> sessions[LoadAndSave] --> router[Router]
   router -->|"/ and /docs"| block[BlockHTMXMw]
   router -->|datasets, tasks, machines| auth[AuthMw]
   router -->|queue routes| handler
@@ -112,9 +112,9 @@ Static files under `/static/` and `/docs/static/` are served without a login. St
 
 ## Login and sessions
 
-`/login` sends the user to CERN SSO, and CERN SSO sends them back to `/callback`. The web app checks the ID token, creates a user on the first login (matched by the CERN person ID) and stores the user's ID in a session. The session cookie is `gosessionid`.
+`/login` sends the user to CERN SSO, and CERN SSO sends them back to `/callback`. The web app checks the ID token, creates a user on the first login (matched by the CERN person ID) and stores the user's ID in a session with a new token. The session cookie is `gosessionid`, and a login lasts one hour.
 
-Sessions are kept in the web app's memory, so a restart or a new deployment logs everyone out. Membership of the `wut-alice-pidml` e-group is checked by the CERN SSO application, not by the web app.
+Sessions are kept in the web app's memory by [scs](https://github.com/alexedwards/scs), whose `LoadAndSave` middleware wraps the whole router, so a restart or a new deployment logs everyone out. Membership of the `wut-alice-pidml` e-group is checked by the CERN SSO application, not by the web app.
 
 The landing page and these docs are public. Every page about training datasets, tasks or machines redirects to the landing page when nobody is logged in.
 

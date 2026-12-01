@@ -38,10 +38,10 @@ func main() {
 	authService := auth.NewAuthService(repoContext.User)
 	r := internal.NewRouter(cfg, repoContext, authService)
 
-	// Add middleware: recovery (panics) and logging.
+	// Add middleware: sessions, recovery (panics) and logging.
 	recoverMw := middleware.NewRecoverMw()
 	logMw := middleware.NewLogMw()
-	handler := middleware.Chain(r, recoverMw, logMw)
+	handler := middleware.Chain(r, authService.LoadAndSave, recoverMw, logMw)
 
 	portString := fmt.Sprintf(":%s", cfg.Port)
 	log.Printf("Starting server on %s\n", portString)
