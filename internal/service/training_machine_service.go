@@ -10,7 +10,6 @@ import (
 
 type ITrainingMachineService interface {
 	Create(tm *models.TrainingMachine) (string, error)
-	GetAll(loggedUserId uint, userScoped bool) ([]models.TrainingMachine, error)
 	List(query repository.TrainingMachineListQuery) ([]models.TrainingMachine, error)
 	OwnerChoices(search string, selected uint) ([]repository.TrainingTaskFilterChoice, error)
 	GetByID(id uint) (*models.TrainingMachine, error)
@@ -57,25 +56,6 @@ func (s *TrainingMachineService) Create(tm *models.TrainingMachine) (string, err
 	return secretKey, nil
 }
 
-func (s *TrainingMachineService) GetAll(loggedUserId uint, userScoped bool) ([]models.TrainingMachine, error) {
-	var trainingMachines []models.TrainingMachine
-	var err error
-
-	if userScoped {
-		trainingMachines, err = s.TrainingMachine.GetAllUser(loggedUserId)
-		if err != nil {
-			return nil, InternalError("get training machines", err)
-		}
-	} else {
-		trainingMachines, err = s.TrainingMachine.GetAll()
-		if err != nil {
-			return nil, InternalError("get training machines", err)
-		}
-	}
-
-	return trainingMachines, nil
-}
-
 func (s *TrainingMachineService) List(query repository.TrainingMachineListQuery) ([]models.TrainingMachine, error) {
 	machines, err := s.TrainingMachine.List(query)
 	if err != nil {
@@ -110,6 +90,8 @@ func (s *TrainingMachineService) Delete(loggedUserId uint, id uint) error {
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return errMachineNotFound
+		} else if errors.Is(err, repository.ErrNotOwner) {
+			return &ErrHandlerForbidden{Msg: "You can remove only your own training machines."}
 		} else {
 			return InternalError("delete training machine", err)
 		}

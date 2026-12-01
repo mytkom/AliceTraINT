@@ -11,6 +11,13 @@ import (
 )
 
 func MigrateDB(db *gorm.DB) {
+	// The dataset name index used to cover removed datasets too.
+	if db.Migrator().HasIndex(&models.TrainingDataset{}, "idx_training_datasets_name") {
+		if err := db.Migrator().DropIndex(&models.TrainingDataset{}, "idx_training_datasets_name"); err != nil {
+			log.Fatalf("Failed to drop the dataset name index: %v", err)
+		}
+	}
+
 	err := db.AutoMigrate(
 		&models.User{},
 		&models.TrainingDataset{},

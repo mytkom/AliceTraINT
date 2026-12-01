@@ -17,7 +17,7 @@
             <tr>
                 <td><a class="task-name" href="/training-tasks/{{ .ID }}">{{ .Name }}</a></td>
                 {{ if .TrainingDataset.DeletedAt.Valid }}
-                <td class="task-dataset-deleted">{{ .TrainingDataset.Name }}</td>
+                <td class="task-dataset-deleted">{{ .TrainingDataset.Name }} (removed)</td>
                 {{ else }}
                 <td><a href="/training-datasets/{{ .TrainingDataset.ID }}">{{ .TrainingDataset.Name }}</a></td>
                 {{ end }}

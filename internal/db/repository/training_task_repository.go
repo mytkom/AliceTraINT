@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -15,8 +16,6 @@ type TrainingTaskRepository interface {
 	Create(trainingTask *models.TrainingTask) error
 	GetByID(id uint) (*models.TrainingTask, error)
 	GetDetailsByID(id uint) (*models.TrainingTask, error)
-	GetAll() ([]models.TrainingTask, error)
-	GetAllUser(userId uint) ([]models.TrainingTask, error)
 	List(query TrainingTaskListQuery) (TrainingTaskPage, error)
 	FilterChoices(filter, search string, selected uint) ([]TrainingTaskFilterChoice, error)
 	GetFirstQueued() (*models.TrainingTask, error)
@@ -92,22 +91,6 @@ func (r *trainingTaskRepository) GetFirstQueued() (*models.TrainingTask, error) 
 	return &trainingTask, nil
 }
 
-func (r *trainingTaskRepository) GetAll() ([]models.TrainingTask, error) {
-	var trainingTasks []models.TrainingTask
-	if err := r.withDependencies().Order("\"training_tasks\".\"created_at\" desc").Find(&trainingTasks).Error; err != nil {
-		return nil, err
-	}
-	return trainingTasks, nil
-}
-
-func (r *trainingTaskRepository) GetAllUser(userId uint) ([]models.TrainingTask, error) {
-	var trainingTasks []models.TrainingTask
-	if err := r.withDependencies().Order("\"training_tasks\".\"created_at\" desc").Find(&trainingTasks, r.db.Where(&models.TrainingTask{UserId: userId})).Error; err != nil {
-		return nil, err
-	}
-	return trainingTasks, nil
-}
-
 func (r *trainingTaskRepository) List(query TrainingTaskListQuery) (TrainingTaskPage, error) {
 	db := r.db.Model(&models.TrainingTask{}).
 		Select("training_tasks.id, training_tasks.name, training_tasks.created_at, training_tasks.updated_at, training_tasks.status, training_tasks.training_dataset_id").
@@ -146,6 +129,26 @@ func (r *trainingTaskRepository) List(query TrainingTaskListQuery) (TrainingTask
 	return page, err
 }
 
+// ErrNotOwner reports a change to another user's record.
+var ErrNotOwner = errors.New("record belongs to another user")
+
+// deleteOwned soft-deletes a dataset or machine that userID owns. It returns
+// gorm.ErrRecordNotFound for a missing or removed row and ErrNotOwner for
+// another user's row.
+func deleteOwned(db *gorm.DB, model any, userID, id uint) error {
+	var owners []uint
+	if err := db.Model(model).Where("id = ?", id).Pluck("user_id", &owners).Error; err != nil {
+		return err
+	}
+	if len(owners) == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	if owners[0] != userID {
+		return ErrNotOwner
+	}
+	return db.Where("user_id = ?", userID).Delete(model, id).Error
+}
+
 // listOrder applies the sort orders shared by the task, dataset and machine
 // lists. Names sort without regard to case, and the ID breaks ties in the
 // same direction. Unknown values sort newest first.
@@ -176,6 +179,8 @@ func (r *trainingTaskRepository) FilterChoices(filter, search string, selected u
 	switch filter {
 	case "dataset":
 		// Include archived datasets while a visible task still references them.
+		// Their names can be reused, so mark them.
+		label = "name || CASE WHEN deleted_at IS NULL THEN '' ELSE ' (removed)' END"
 	case "new-task-dataset":
 		// The creation form can use any active dataset, including unused ones.
 		taskColumn = ""
@@ -248,26 +253,6 @@ func NewMockTrainingTaskRepository() *MockTrainingTaskRepository {
 func (m *MockTrainingTaskRepository) Create(trainingTask *models.TrainingTask) error {
 	args := m.Called(trainingTask)
 	return args.Error(0)
-}
-
-func (m *MockTrainingTaskRepository) GetAll() ([]models.TrainingTask, error) {
-	args := m.Called()
-
-	if args.Error(1) != nil {
-		return nil, args.Error(1)
-	}
-
-	return args.Get(0).([]models.TrainingTask), args.Error(1)
-}
-
-func (m *MockTrainingTaskRepository) GetAllUser(userId uint) ([]models.TrainingTask, error) {
-	args := m.Called(userId)
-
-	if args.Error(1) != nil {
-		return nil, args.Error(1)
-	}
-
-	return args.Get(0).([]models.TrainingTask), args.Error(1)
 }
 
 func (m *MockTrainingTaskRepository) List(query TrainingTaskListQuery) (TrainingTaskPage, error) {

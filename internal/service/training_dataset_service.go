@@ -15,7 +15,6 @@ type ITrainingDatasetService interface {
 	List(query repository.TrainingDatasetListQuery) (repository.TrainingDatasetPage, error)
 	OwnerChoices(search string, selected uint) ([]repository.TrainingTaskFilterChoice, error)
 	Details(id uint, page int) (repository.TrainingDatasetDetails, error)
-	GetAll(loggedUserId uint, userScoped bool) ([]models.TrainingDataset, error)
 	GetByID(id uint) (*models.TrainingDataset, error)
 	Create(td *models.TrainingDataset) error
 	Delete(userId uint, id uint) error
@@ -43,25 +42,6 @@ func NewTrainingDatasetService(repo *repository.RepositoryContext, jalien IJAliE
 		CCDBService:       ccdbService,
 		MonalisaService:   monalisaService,
 	}
-}
-
-func (s *TrainingDatasetService) GetAll(loggedUserId uint, userScoped bool) ([]models.TrainingDataset, error) {
-	var trainingTasks []models.TrainingDataset
-	var err error
-
-	if userScoped {
-		trainingTasks, err = s.TrainingDataset.GetAllUser(loggedUserId)
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		trainingTasks, err = s.TrainingDataset.GetAll()
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	return trainingTasks, nil
 }
 
 func (s *TrainingDatasetService) GetByID(id uint) (*models.TrainingDataset, error) {
@@ -156,6 +136,8 @@ func (s *TrainingDatasetService) Delete(userId uint, id uint) error {
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return errDatasetNotFound
+		} else if errors.Is(err, repository.ErrNotOwner) {
+			return &ErrHandlerForbidden{Msg: "You can remove only your own training datasets."}
 		} else {
 			return InternalError("delete training dataset", err)
 		}

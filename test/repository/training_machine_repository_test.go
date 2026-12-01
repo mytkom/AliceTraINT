@@ -34,44 +34,6 @@ func TestTrainingMachineRepository_Create(t *testing.T) {
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
-func TestTrainingMachineRepository_GetAll(t *testing.T) {
-	db, mock, cleanup := setupTestDB(t)
-	defer cleanup()
-
-	trainingMachineRepo := repository.NewTrainingMachineRepository(db)
-
-	trainingMachines := []models.TrainingMachine{
-		{
-			Name:            "m1",
-			LastActivityAt:  time.Now(),
-			SecretKeyHashed: "salt:secret1",
-			UserId:          1,
-		},
-		{
-			Name:            "m2",
-			LastActivityAt:  time.Now(),
-			SecretKeyHashed: "salt:secret2",
-			UserId:          1,
-		},
-	}
-
-	rows := sqlmock.NewRows([]string{"id", "name", "last_activity_at", "secret_key_hashed", "user_id"})
-
-	for i, machine := range trainingMachines {
-		rows = rows.AddRow(i+1, machine.Name, machine.LastActivityAt, machine.SecretKeyHashed, machine.UserId)
-	}
-
-	mock.ExpectQuery("SELECT (.*) FROM \"training_machines\" LEFT JOIN \"users\" (.*) ORDER BY \"last_activity_at\" desc").
-		WillReturnRows(rows)
-
-	trainingMachines, err := trainingMachineRepo.GetAll()
-	assert.NoError(t, err)
-	assert.Len(t, trainingMachines, 2)
-	assert.Equal(t, "m1", trainingMachines[0].Name)
-	assert.Equal(t, "m2", trainingMachines[1].Name)
-	assert.NoError(t, mock.ExpectationsWereMet())
-}
-
 func TestTrainingMachineRepository_GetById(t *testing.T) {
 	db, mock, cleanup := setupTestDB(t)
 	defer cleanup()
@@ -103,8 +65,10 @@ func TestTrainingMachineRepository_Delete(t *testing.T) {
 
 	trainingMachineRepo := repository.NewTrainingMachineRepository(db)
 
+	mock.ExpectQuery(`SELECT "user_id" FROM "training_machines" WHERE id = \$1 AND "training_machines"."deleted_at" IS NULL`).
+		WithArgs(1).WillReturnRows(sqlmock.NewRows([]string{"user_id"}).AddRow(1))
 	mock.ExpectBegin()
-	mock.ExpectExec("UPDATE \"training_machines\" SET \"deleted_at\"=(.+) WHERE \"user_id\" = (.+) AND \"training_machines\".\"id\" = (.+) AND \"training_machines\".\"deleted_at\" IS NULL").WithArgs(AnyTime(), 1, 1).WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectExec(`UPDATE "training_machines" SET "deleted_at"=(.+) WHERE user_id = (.+) AND "training_machines"."id" = (.+) AND "training_machines"."deleted_at" IS NULL`).WithArgs(AnyTime(), 1, 1).WillReturnResult(sqlmock.NewResult(1, 1))
 	mock.ExpectCommit()
 
 	err := trainingMachineRepo.Delete(1, 1)

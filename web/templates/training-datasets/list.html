@@ -15,7 +15,7 @@
             {{ range .TrainingDatasets }}
             <tr data-dataset-row>
                 <td><a class="task-name" href="/training-datasets/{{ .ID }}">{{ .Name }}</a></td>
-                <td>{{ .User.FirstName }} {{ .User.FamilyName }} ({{ .User.Username }})</td>
+                <td>{{ .User.FirstName }} {{ .User.FamilyName }}</td>
                 <td>{{ template "utc_time" .CreatedAt }}</td>
                 <td>{{ template "utc_time" .UpdatedAt }}</td>
                 <td>

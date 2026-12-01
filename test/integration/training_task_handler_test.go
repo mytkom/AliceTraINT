@@ -145,7 +145,7 @@ func TestTrainingTaskListQuery(t *testing.T) {
 	choices, err := ut.TrainingTask.FilterChoices("dataset", "OTHER", dataset.ID)
 	require.NoError(t, err)
 	assert.Equal(t, []repository.TrainingTaskFilterChoice{
-		{ID: dataset.ID, Name: dataset.Name}, {ID: otherDataset.ID, Name: otherDataset.Name},
+		{ID: dataset.ID, Name: dataset.Name + " (removed)"}, {ID: otherDataset.ID, Name: otherDataset.Name},
 	}, choices)
 
 	unusedDataset := models.TrainingDataset{Name: "Unused dataset", UserId: other.ID}
@@ -358,10 +358,10 @@ func TestTrainingTaskHandler_Create_Success(t *testing.T) {
 	responseBody := rr.Body.String()
 	assert.Empty(t, responseBody)
 
-	tts, err := ut.TrainingTask.GetAll()
+	page, err := ut.TrainingTask.List(repository.TrainingTaskListQuery{})
 	assert.NoError(t, err)
-	assert.Len(t, tts, 1)
-	assert.Equal(t, models.Queued, tts[0].Status)
+	assert.Len(t, page.Tasks, 1)
+	assert.Equal(t, models.Queued, page.Tasks[0].Status)
 }
 
 func prepareUploadToCCDB(t *testing.T, ut *IntegrationTestUtils, user *models.User, withOnnxFile bool) *models.TrainingTask {

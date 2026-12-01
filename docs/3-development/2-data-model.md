@@ -29,7 +29,7 @@ erDiagram
   }
   training_datasets {
     bigint id PK
-    varchar name UK
+    varchar name "unique among active datasets"
     text aod_files "JSON"
     boolean is_o_ne
     timestamptz anchor_prod_timestamp_from
@@ -72,7 +72,7 @@ erDiagram
 
 `users` are created on the first login through CERN SSO and matched by `cern_person_id`. The other columns come from the SSO token and are not updated on later logins.
 
-`training_datasets` have a name that is unique across all users. `is_o_ne` is true when the MonALISA description of one of the dataset's periods mentions O-O or Ne-Ne. The two `anchor_prod_timestamp_…` columns hold the time range of the anchored production's runs, looked up in MonALISA and CCDB when the dataset is created; they become the validity period of ONNX models uploaded to CCDB.
+`training_datasets` have a name that is unique across all users among datasets that are not removed. `is_o_ne` is true when the MonALISA description of one of the dataset's periods mentions O-O or Ne-Ne. The two `anchor_prod_timestamp_…` columns hold the time range of the anchored production's runs, looked up in MonALISA and CCDB when the dataset is created; they become the validity period of ONNX models uploaded to CCDB.
 
 `training_tasks` have a name that is unique within their dataset. `status` is a number from 0 to 5; the statuses and their order are described under [Task statuses](/docs/training-tasks#sec-task-statuses). A new task is Queued and has no machine. When a training module asks for work, the oldest queued task is assigned to its machine by setting `training_machine_id`. `subsample_event_count` is the number of events the dataset is subsampled to, from **Use subsample** on the task form; 0 means the box was not ticked, which the training module currently refuses.
 
@@ -92,9 +92,9 @@ Both are `text` columns holding JSON, which GORM encodes and decodes, so Postgre
 
 ## Removal
 
-Users can remove their own training datasets and training machines. Removal is a soft delete: GORM sets `deleted_at`, and normal queries skip the row, which stays in the table.
+Users can remove their own training datasets and training machines. Removal is a soft delete: GORM sets `deleted_at`, and normal queries skip the row, which stays in the table. A request to remove another user's dataset or machine gets `403`.
 
-The unique indexes include removed rows, so the name of a removed dataset or machine stays taken. Training tasks keep showing their dataset after it is removed, because the task queries load datasets including removed ones.
+The dataset name index is a partial unique index on rows where `deleted_at` is null, so a new dataset can take the name of a removed one. The machine name index includes removed rows, so the name of a removed machine stays taken. Training tasks keep showing their dataset after it is removed, because the task queries load datasets including removed ones; the task list and filter add "(removed)" to its name.
 
 ## Migrations
 

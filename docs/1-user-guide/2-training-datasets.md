@@ -36,7 +36,7 @@ A draft expires after the configured inactivity period (one hour by default) or 
 
 ## Naming and submitting
 
-Enter a name in **Training dataset name** and click **Submit**. This saves every selected file across all pages. Enter the name again if you left the page before submitting. Dataset names are unique across all users, so choose a descriptive one such as `LHC24d1-526641`.
+Enter a name in **Training dataset name** and click **Submit**. This saves every selected file across all pages. Enter the name again if you left the page before submitting. No two datasets in use can share a name, even across users, so choose a descriptive one such as `LHC24d1-526641`.
 
 Submission takes a moment, because AliceTraINT looks up the production's runs to work out the validity period of models uploaded to CCDB later. The new dataset then appears in the list and can be used in a [training task](/docs/training-tasks).
 
@@ -52,7 +52,7 @@ Filter by dataset name, creator, or creation date. Search by name or username in
 
 Click a dataset name to see its period and run summaries. Each page shows up to 50 runs. The count and size in a period heading cover the whole period, including runs on other pages.
 
-Click **Remove** to remove one of your own datasets. Training tasks that already use it keep it, but it can no longer be chosen for new tasks, and its name stays taken.
+Click **Remove** to remove one of your own datasets. Training tasks that already use it keep it and show its name followed by "(removed)". It can no longer be chosen for new tasks, and a new dataset can reuse its name.
 
 ## Troubleshooting
 

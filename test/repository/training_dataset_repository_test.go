@@ -51,60 +51,6 @@ func TestTrainingDatasetRepository_Create(t *testing.T) {
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
-func TestTrainingDatasetRepository_GetAll(t *testing.T) {
-	db, mock, cleanup := setupTestDB(t)
-	defer cleanup()
-
-	trainingDatasetRepo := repository.NewTrainingDatasetRepository(db)
-
-	trainingDatasets := []models.TrainingDataset{
-		{
-			Name: "fbw2",
-			AODFiles: []jalien.AODFile{
-				{
-					Name:      "AO2D.root",
-					Path:      "/alice/sim/2024/LHC24f3/0/654324/AOD/013",
-					Size:      3000000000,
-					LHCPeriod: "LHC24f3",
-					RunNumber: 654324,
-					AODNumber: 12,
-				},
-			},
-		},
-		{
-			Name: "fbw",
-			AODFiles: []jalien.AODFile{
-				{
-					Name:      "AO2D.root",
-					Path:      "/alice/sim/2024/LHC24f3/0/654324/AOD/013",
-					Size:      3000000000,
-					LHCPeriod: "LHC24f3",
-					RunNumber: 654324,
-					AODNumber: 13,
-				},
-			},
-		},
-	}
-
-	rows := sqlmock.NewRows([]string{"id", "name", "aod_files"})
-
-	for i, dataset := range trainingDatasets {
-		rows = rows.AddRow(i+1, dataset.Name, marshalAODFiles(t, &dataset))
-	}
-
-	mock.ExpectQuery("SELECT (.*) FROM \"training_datasets\" LEFT JOIN \"users\" (.*) ORDER BY \"training_datasets\".\"created_at\" desc").
-		WillReturnRows(rows)
-
-	trainingDatasets, err := trainingDatasetRepo.GetAll()
-	assert.NoError(t, err)
-	assert.Len(t, trainingDatasets, 2)
-	assert.Equal(t, "fbw2", trainingDatasets[0].Name)
-	assert.Equal(t, uint64(12), trainingDatasets[0].AODFiles[0].AODNumber)
-	assert.Equal(t, "fbw", trainingDatasets[1].Name)
-	assert.Equal(t, uint64(13), trainingDatasets[1].AODFiles[0].AODNumber)
-	assert.NoError(t, mock.ExpectationsWereMet())
-}
-
 func TestTrainingDatasetRepository_GetById(t *testing.T) {
 	db, mock, cleanup := setupTestDB(t)
 	defer cleanup()
@@ -144,8 +90,10 @@ func TestTrainingDatasetRepository_Delete(t *testing.T) {
 
 	trainingDatasetRepo := repository.NewTrainingDatasetRepository(db)
 
+	mock.ExpectQuery(`SELECT "user_id" FROM "training_datasets" WHERE id = \$1 AND "training_datasets"."deleted_at" IS NULL`).
+		WithArgs(1).WillReturnRows(sqlmock.NewRows([]string{"user_id"}).AddRow(1))
 	mock.ExpectBegin()
-	mock.ExpectExec("UPDATE \"training_datasets\" SET \"deleted_at\"=(.+) WHERE \"user_id\" = (.+) AND \"training_datasets\".\"id\" = (.+) AND \"training_datasets\".\"deleted_at\" IS NULL").WithArgs(AnyTime(), 1, 1).WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectExec(`UPDATE "training_datasets" SET "deleted_at"=(.+) WHERE user_id = (.+) AND "training_datasets"."id" = (.+) AND "training_datasets"."deleted_at" IS NULL`).WithArgs(AnyTime(), 1, 1).WillReturnResult(sqlmock.NewResult(1, 1))
 	mock.ExpectCommit()
 
 	err := trainingDatasetRepo.Delete(1, 1)

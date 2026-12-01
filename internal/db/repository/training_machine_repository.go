@@ -14,8 +14,6 @@ type TrainingMachineListQuery struct {
 type TrainingMachineRepository interface {
 	Create(trainingMachine *models.TrainingMachine) error
 	GetByID(id uint) (*models.TrainingMachine, error)
-	GetAll() ([]models.TrainingMachine, error)
-	GetAllUser(userId uint) ([]models.TrainingMachine, error)
 	List(query TrainingMachineListQuery) ([]models.TrainingMachine, error)
 	OwnerChoices(search string, selected uint) ([]TrainingTaskFilterChoice, error)
 	Update(tm *models.TrainingMachine) error
@@ -44,22 +42,6 @@ func (r *trainingMachineRepository) GetByID(id uint) (*models.TrainingMachine, e
 		return nil, err
 	}
 	return &trainingTask, nil
-}
-
-func (r *trainingMachineRepository) GetAll() ([]models.TrainingMachine, error) {
-	var trainingTasks []models.TrainingMachine
-	if err := r.withDependencies().Order("\"last_activity_at\" desc").Find(&trainingTasks).Error; err != nil {
-		return nil, err
-	}
-	return trainingTasks, nil
-}
-
-func (r *trainingMachineRepository) GetAllUser(userId uint) ([]models.TrainingMachine, error) {
-	var trainingTasks []models.TrainingMachine
-	if err := r.withDependencies().Order("\"last_activity_at\" desc").Find(&trainingTasks, r.db.Where(&models.TrainingMachine{UserId: userId})).Error; err != nil {
-		return nil, err
-	}
-	return trainingTasks, nil
 }
 
 func (r *trainingMachineRepository) List(query TrainingMachineListQuery) ([]models.TrainingMachine, error) {
@@ -91,7 +73,7 @@ func (r *trainingMachineRepository) Update(tm *models.TrainingMachine) error {
 }
 
 func (r *trainingMachineRepository) Delete(userId uint, id uint) error {
-	return r.db.Where("\"user_id\" = ?", userId).Delete(&models.TrainingMachine{}, id).Error
+	return deleteOwned(r.db, &models.TrainingMachine{}, userId, id)
 }
 
 type MockTrainingMachineRepository struct {
@@ -105,21 +87,6 @@ func NewMockTrainingMachineRepository() *MockTrainingMachineRepository {
 func (m *MockTrainingMachineRepository) Create(trainingMachine *models.TrainingMachine) error {
 	args := m.Called(trainingMachine)
 	return args.Error(0)
-}
-
-func (m *MockTrainingMachineRepository) GetAll() ([]models.TrainingMachine, error) {
-	args := m.Called()
-
-	if args.Error(1) != nil {
-		return nil, args.Error(1)
-	}
-
-	return args.Get(0).([]models.TrainingMachine), args.Error(1)
-}
-
-func (m *MockTrainingMachineRepository) GetAllUser(userId uint) ([]models.TrainingMachine, error) {
-	args := m.Called(userId)
-	return args.Get(0).([]models.TrainingMachine), args.Error(1)
 }
 
 func (m *MockTrainingMachineRepository) List(query TrainingMachineListQuery) ([]models.TrainingMachine, error) {
