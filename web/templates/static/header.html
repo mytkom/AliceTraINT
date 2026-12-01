@@ -8,7 +8,7 @@
 {{ define "docs-header" }}
 {{ template "shell-start" . }}
 {{ template "shell-body" true }}
-{{ template "app-bar" false }}
+{{ template "app-bar" (not .SignedIn) }}
 {{ template "shell-main" }}
 {{ end }}
 

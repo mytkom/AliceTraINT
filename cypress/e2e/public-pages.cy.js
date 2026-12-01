@@ -66,13 +66,34 @@ describe('Public landing and documentation', () => {
         });
     });
 
-    it('shows missing pages and docs inside the shell with status 404', () => {
-        for (const path of ['/no-such-page', '/docs/no-such-page']) {
+    it('shows missing pages inside the shell with status 404 and a way back', () => {
+        for (const [path, heading, link, href] of [
+            ['/no-such-page', 'Page not found', 'Go to the home page', '/'],
+            ['/docs/no-such-page', 'Docs page not found', 'Back to the docs', '/docs'],
+        ]) {
             cy.request({ url: path, failOnStatusCode: false }).its('status').should('eq', 404);
             cy.visit(path, { failOnStatusCode: false, onBeforeLoad: setLightTheme });
-            cy.contains('h1', 'Page not found').should('be.visible');
-            cy.get('.app-header').contains('a', 'Docs').should('be.visible');
-            cy.contains('a', 'Go to the home page').should('have.attr', 'href', '/');
+            cy.contains('h1', heading).should('be.visible');
+            cy.get('#app-navigation').contains('a', 'Sign in').should('exist');
+            cy.contains('main a', link).should('have.attr', 'href', href);
         }
+        cy.visit('/login');
+        cy.visit('/training-tasks/999999', { failOnStatusCode: false });
+        cy.contains('h1', 'Training task not found').should('be.visible');
+        cy.contains('main a', 'Back to training tasks').should('have.attr', 'href', '/training-tasks');
+        cy.get('#app-navigation').contains('a', 'Tasks').should('exist');
+    });
+
+    it('shows the public navigation on docs only to signed-out readers', () => {
+        cy.visit('/docs/getting-started', { onBeforeLoad: setLightTheme });
+        cy.get('#app-navigation a').then(links => {
+            expect([...links].map(link => link.textContent.trim())).to.deep.equal(['Docs', 'Sign in']);
+        });
+        cy.getCookie('gosessionid').should('be.null');
+        cy.visit('/login');
+        cy.visit('/docs/getting-started');
+        cy.get('#app-navigation a').then(links => {
+            expect([...links].map(link => link.textContent.trim())).to.deep.equal(['Tasks', 'Datasets', 'Machines', 'Docs']);
+        });
     });
 });

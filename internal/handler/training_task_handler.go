@@ -469,15 +469,18 @@ func InitTrainingTaskRoutes(mux *http.ServeMux, env *environment.Env, ccdbServic
 	authMw := middleware.NewAuthMw(env.IAuthService, true)
 	validateHtmxMw := middleware.NewValidateHTMXMw()
 	blockHtmxMw := middleware.NewBlockHTMXMw()
+	errorPageMw := middleware.NewErrorPageMw(errorPage(env))
 
 	mux.Handle(fmt.Sprintf("GET /%s", prefix), middleware.Chain(
 		http.HandlerFunc(tjh.Index),
+		errorPageMw,
 		blockHtmxMw,
 		authMw,
 	))
 
 	mux.Handle(fmt.Sprintf("GET /%s/{id}", prefix), middleware.Chain(
 		http.HandlerFunc(tjh.Show),
+		errorPageMw,
 		blockHtmxMw,
 		authMw,
 	))
@@ -495,6 +498,7 @@ func InitTrainingTaskRoutes(mux *http.ServeMux, env *environment.Env, ccdbServic
 
 	mux.Handle(fmt.Sprintf("GET /%s/new", prefix), middleware.Chain(
 		http.HandlerFunc(tjh.New),
+		errorPageMw,
 		blockHtmxMw,
 		authMw,
 	))

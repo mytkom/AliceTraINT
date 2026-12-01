@@ -1,0 +1,11 @@
+{{ define "error-page" }}
+{{ template "docs-header" . }}
+<section class="task-list error-page">
+    <header class="task-list-heading"><h1>{{ .Heading }}</h1></header>
+    <div class="task-list-panel">
+        {{ with .Message }}<p>{{ . }}</p>{{ end }}
+        <a class="task-list-create" href="{{ .LinkURL }}">{{ .LinkLabel }}</a>
+    </div>
+</section>
+{{ template "footer" . }}
+{{ end }}

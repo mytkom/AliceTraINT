@@ -225,15 +225,18 @@ func InitTrainingMachineRoutes(mux *http.ServeMux, env *environment.Env, hasher 
 	authMw := middleware.NewAuthMw(env.IAuthService, true)
 	validateHtmxMw := middleware.NewValidateHTMXMw()
 	blockHtmxMw := middleware.NewBlockHTMXMw()
+	errorPageMw := middleware.NewErrorPageMw(errorPage(env))
 
 	mux.Handle(fmt.Sprintf("GET /%s", prefix), middleware.Chain(
 		http.HandlerFunc(tmh.Index),
+		errorPageMw,
 		blockHtmxMw,
 		authMw,
 	))
 
 	mux.Handle(fmt.Sprintf("GET /%s/{id}", prefix), middleware.Chain(
 		http.HandlerFunc(tmh.Show),
+		errorPageMw,
 		blockHtmxMw,
 		authMw,
 	))
@@ -251,6 +254,7 @@ func InitTrainingMachineRoutes(mux *http.ServeMux, env *environment.Env, hasher 
 
 	mux.Handle(fmt.Sprintf("GET /%s/new", prefix), middleware.Chain(
 		http.HandlerFunc(tmh.New),
+		errorPageMw,
 		blockHtmxMw,
 		authMw,
 	))

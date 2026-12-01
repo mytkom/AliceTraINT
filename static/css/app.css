@@ -515,12 +515,12 @@ html:has(> .app-shell) {
 
 .dataset-content,
 .dataset-periods,
-.not-found .task-list-panel {
+.error-page .task-list-panel {
     display: grid;
     gap: 12px;
 }
 
-.not-found .task-list-panel {
+.error-page .task-list-panel {
     justify-items: start;
 }
 

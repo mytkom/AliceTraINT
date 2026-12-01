@@ -17,21 +17,16 @@ func (h *LandingHandler) Index(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.URL.Path != "/" {
-		w.WriteHeader(http.StatusNotFound)
-		err := h.ExecuteTemplate(w, "not-found", struct{ Title string }{"Page not found"})
-		if err != nil {
-			writeError(w, r, http.StatusInternalServerError, "unexpected internal server error", err)
-		}
+		errorPage(h.Env)(w, r, http.StatusNotFound, "")
 		return
 	}
 
-	_, err := h.GetAuthorizedUser(w, r)
-	if err == nil {
+	if signedIn(h.Env, w, r) {
 		http.Redirect(w, r, "/training-datasets", http.StatusTemporaryRedirect)
 		return
 	}
 
-	err = h.ExecuteTemplate(w, "landing", TemplateData{
+	err := h.ExecuteTemplate(w, "landing", TemplateData{
 		Title: "AliceTraINT",
 	})
 	if err != nil {
@@ -46,9 +41,11 @@ func InitLandingRoutes(mux *http.ServeMux, env *environment.Env) {
 	}
 
 	blockHtmxMw := middleware.NewBlockHTMXMw()
+	errorPageMw := middleware.NewErrorPageMw(errorPage(env))
 
 	mux.Handle("GET /", middleware.Chain(
 		http.HandlerFunc(lh.Index),
+		errorPageMw,
 		blockHtmxMw,
 	))
 }
