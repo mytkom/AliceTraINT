@@ -19,7 +19,7 @@ Open **Machines**, click **Register Training Machine**, enter a name and click *
 
 ![ID of the machine and its secret key after registration](/docs/static/2-training-machines/1-setting-up-a-training-machine/machine-id-and-key.png)
 
-Copy both now. The secret key is shown only once and cannot be recovered; if you lose it, register the machine again under a new name.
+Copy both values before clicking **Done** to return to the machine list. The secret key is shown only once. If you lose it, register the machine again under a new name.
 
 ## Starting the training module
 
@@ -70,7 +70,9 @@ The other variables in `.env.example` are paths inside the container and keep th
 
 ## Checking that it works
 
-On **Machines**, **Last activity at** of your machine changes every time the module asks for work. The container's log, from `docker logs alicetraint-module`, shows a request to `/training-machines/<machine id>/training-task` at the same interval.
+Open **Machines** to see the most recently active machines first. Enter part of a machine name, choose an owner under **Created by**, or change **Sort by**, then click **Apply**. The owner picker searches names and usernames. **Clear** restores the full list and its default order. Click a machine name to see its owner, last activity, creation time and last update. **Last activity at** shows **Never Active** until the module first asks for work, then updates with each request. The container's log, from `docker logs alicetraint-module`, shows a request to `/training-machines/<machine id>/training-task` at the same interval.
+
+![Training machines with their owners and last activity](/docs/static/2-training-machines/1-setting-up-a-training-machine/machines.png)
 
 ## Dataset cache
 

@@ -5,12 +5,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/mytkom/AliceTraINT/internal/db/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestTrainingMachineHandler_Index(t *testing.T) {
@@ -54,6 +57,44 @@ func TestTrainingMachineHandler_List(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, rr.Code)
 	assert.Contains(t, rr.Body.String(), "Machine 1")
+}
+
+func TestTrainingMachineHandler_ListOrder(t *testing.T) {
+	ut, cleanup := setupIntegrationTest(t)
+	defer cleanup()
+	owner := &models.User{CernPersonId: "12345", Username: "owner"}
+	require.NoError(t, ut.User.Create(owner))
+	day := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i, name := range []string{"Beta", "alpha", "Gamma"} {
+		machine := &models.TrainingMachine{
+			Model: gorm.Model{CreatedAt: day.AddDate(0, 0, i), UpdatedAt: day.AddDate(0, 0, 4-i)},
+			Name:  name, UserId: owner.ID, LastActivityAt: day,
+		}
+		if i == 1 {
+			machine.LastActivityAt = day.AddDate(0, 1, 0)
+		}
+		require.NoError(t, ut.TrainingMachine.Create(machine))
+	}
+	for sort, names := range map[string][]string{
+		"activity": {"alpha", "Beta", "Gamma"}, "unknown": {"alpha", "Beta", "Gamma"},
+		"newest": {"Gamma", "alpha", "Beta"}, "oldest": {"Beta", "alpha", "Gamma"},
+		"updated": {"Beta", "alpha", "Gamma"}, "name-asc": {"alpha", "Beta", "Gamma"},
+		"name-desc": {"Gamma", "Beta", "alpha"},
+	} {
+		t.Run(sort, func(t *testing.T) {
+			req := newRequest(t, "GET", "/training-machines/list?sort="+sort, nil, "")
+			HTMXReq(req)
+			rr := addSessionCookie(t, ut.Auth, req, owner.ID)
+			ut.Router.ServeHTTP(rr, req)
+			require.Equal(t, http.StatusOK, rr.Code)
+			previous := -1
+			for _, name := range names {
+				index := strings.Index(rr.Body.String(), ">"+name+"</a>")
+				require.Greater(t, index, previous)
+				previous = index
+			}
+		})
+	}
 }
 
 func TestTrainingMachineHandler_Show(t *testing.T) {

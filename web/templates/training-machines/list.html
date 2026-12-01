@@ -1,34 +1,33 @@
 {{ define "training-machines_list" }}
-<table class="relative w-full text-left border-collapse">
-    <thead class="sticky top-0">
-        <tr class="bg-white dark:bg-sky-900 uppercase leading-normal">
-            <th class="py-3 px-2 text-left">Name</th>
-            <th class="py-3 px-2 text-left">Created by</th>
-            <th class="py-3 px-2 text-left">Last activity at</th>
-            <th class="py-3 px-2 text-left">Created at</th>
-            <th class="py-3 px-2 text-left">Last update</th>
-            <th class="py-3 px-2 text-left">Actions</th>
-        </tr>
-    </thead>
-    <tbody class="font-normal">
-        {{ range .TrainingMachines }}
-        <tr hx-target="this" hx-swap="outerHTML"
-            class="border-b border-sky-200 hover:bg-sky-200 dark:border-sky-700 dark:hover:bg-sky-700">
-            <td class="py-3 px-4 font-bold"><a href="/training-machines/{{ .ID }}">{{ .Name }}</a></td>
-            <td class="py-3 px-4">{{ .User.FirstName }} {{ .User.FamilyName}}</td>
-            {{ if .LastActivityAt.IsZero }}
-            <td class="py-3 px-4">Never Active</td>
-            {{ else }}
-            <td class="py-3 px-4">{{ .LastActivityAt.Format "02 Jan 06 15:04 MST" }}</td>
+{{ if .TrainingMachines }}
+<div class="task-list-table" tabindex="0" role="region" aria-label="Training machines table">
+    <table>
+        <thead>
+            <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Created by</th>
+                <th scope="col">Last activity at</th>
+                <th scope="col">Created at</th>
+                <th scope="col">Last update</th>
+                <th scope="col">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{ range .TrainingMachines }}
+            <tr hx-target="this" hx-swap="outerHTML">
+                <td><a class="task-name" href="/training-machines/{{ .ID }}">{{ .Name }}</a></td>
+                <td>{{ .User.FirstName }} {{ .User.FamilyName }}</td>
+                <td>{{ if .LastActivityAt.IsZero }}Never Active{{ else }}<time datetime="{{ .LastActivityAt.Format "2006-01-02T15:04:05Z07:00" }}">{{ .LastActivityAt.Format "02 Jan 06 15:04 MST" }}</time>{{ end }}</td>
+                <td><time datetime="{{ .CreatedAt.Format "2006-01-02T15:04:05Z07:00" }}">{{ .CreatedAt.Format "02 Jan 06 15:04 MST" }}</time></td>
+                <td><time datetime="{{ .UpdatedAt.Format "2006-01-02T15:04:05Z07:00" }}">{{ .UpdatedAt.Format "02 Jan 06 15:04 MST" }}</time></td>
+                <td>{{ if eq .UserId $.UserID }}<button class="dataset-remove" hx-delete="/training-machines/{{.ID}}"
+                        hx-confirm="Are you sure you want to remove {{ .Name }}?">Remove</button>{{ end }}</td>
+            </tr>
             {{ end }}
-            <td class="py-3 px-4">{{ .CreatedAt.Format "02 Jan 06 15:04 MST" }}</td>
-            <td class="py-3 px-4">{{ .UpdatedAt.Format "02 Jan 06 15:04 MST" }}</td>
-            <td class="py-3 px-4"><button
-                    class="bg-red-600 hover:bg-red-400 text-gray-50 rounded-lg text-lg font-bold py-1 px-2"
-                    hx-delete="/training-machines/{{.ID}}"
-                    hx-confirm="Are you sure you want to remove {{ .Name }}?">Remove</button></td>
-        </tr>
-        {{ end }}
-    </tbody>
-</table>
+        </tbody>
+    </table>
+</div>
+{{ else }}
+<p class="task-list-notice" role="status">No training machines to show.</p>
+{{ end }}
 {{ end }}
