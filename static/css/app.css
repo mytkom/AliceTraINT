@@ -1456,3 +1456,51 @@ html:has(> .app-shell) {
 .task-configuration .hljs-attr { color: var(--accent); }
 .task-configuration .hljs-string { color: var(--completed-ink); }
 .task-configuration .hljs-number, .task-configuration .hljs-literal { color: var(--training-ink); }
+
+.machine-metadata {
+    margin-top: 0;
+}
+
+.machine-form,
+.machine-fields {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+}
+
+.machine-fields {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: .5rem;
+}
+
+.machine-fields label {
+    font-weight: 650;
+}
+
+.machine-fields input {
+    width: min(100%, 38rem);
+    padding: .5rem .65rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--panel);
+    color: var(--ink);
+}
+
+.machine-fields input + label,
+.machine-fields .task-list-create {
+    margin-top: .5rem;
+}
+
+.machine-fields p a {
+    color: var(--accent);
+    text-decoration: underline;
+}
+
+.machine-fields #errors {
+    color: var(--failed-ink);
+}
+
+.machine-fields #errors:empty {
+    display: none;
+}

@@ -11,7 +11,7 @@ describe('Training Machine Management', () => {
         return `${prefix}_${uuid}`;
     };
 
-    it('creates a machine and remove it', () => {
+    it('shows credentials once, opens the machine details and removes the machine', () => {
         cy.get('main a')
             .contains('Register Training Machine')
             .click();
@@ -19,7 +19,17 @@ describe('Training Machine Management', () => {
         const testName = generateUniqueName('tm');
         cy.get('input[name="name"]').type(testName);
         cy.get('button[type="submit"]').click();
+        cy.get('input[name="id"]').should('have.attr', 'readonly');
+        cy.get('input[name="id"]').invoke('val').should('match', /^\d+$/);
+        cy.get('input[name="secretKey"]').should('have.attr', 'readonly');
+        cy.get('input[name="secretKey"]').invoke('val').should('not.be.empty');
         cy.get('#done-button').click();
+
+        cy.contains('a.task-name', testName).click();
+        cy.contains('h1', testName).should('be.visible');
+        cy.contains('dd', 'Never Active').should('be.visible');
+        cy.get('input[name="secretKey"]').should('not.exist');
+        cy.visit('/training-machines');
 
         let tmObject = cy.contains('tr', testName) 
         tmObject.should('exist')
@@ -28,7 +38,7 @@ describe('Training Machine Management', () => {
     });
 
     it('userScoped', () => {
-        cy.contains('td', 'Niels Bohr').should('exist')
+        cy.contains('tr', 'Niels Bohr').should('exist').find('button').should('not.exist')
         cy.get('input[name="userScoped"]').click();
         cy.contains('td', 'Niels Bohr').should('not.exist')
     });

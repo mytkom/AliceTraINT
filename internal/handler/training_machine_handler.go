@@ -43,6 +43,7 @@ func (h *TrainingMachineHandler) Index(w http.ResponseWriter, r *http.Request) {
 func (h *TrainingMachineHandler) List(w http.ResponseWriter, r *http.Request) {
 	type TemplateData struct {
 		TrainingMachines []models.TrainingMachine
+		UserID           uint
 	}
 
 	user, ok := middleware.GetLoggedUser(r)
@@ -59,6 +60,7 @@ func (h *TrainingMachineHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	err = h.ExecuteTemplate(w, "training-machines_list", TemplateData{
 		TrainingMachines: trainingMachines,
+		UserID:           user.ID,
 	})
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, "unexpected internal server error", err)
