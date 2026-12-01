@@ -6,11 +6,18 @@ import (
 	"gorm.io/gorm"
 )
 
+type TrainingMachineListQuery struct {
+	Name, Sort string
+	OwnerID    uint
+}
+
 type TrainingMachineRepository interface {
 	Create(trainingMachine *models.TrainingMachine) error
 	GetByID(id uint) (*models.TrainingMachine, error)
 	GetAll() ([]models.TrainingMachine, error)
 	GetAllUser(userId uint) ([]models.TrainingMachine, error)
+	List(query TrainingMachineListQuery) ([]models.TrainingMachine, error)
+	OwnerChoices(search string, selected uint) ([]TrainingTaskFilterChoice, error)
 	Update(tm *models.TrainingMachine) error
 	Delete(userId uint, id uint) error
 }
@@ -55,6 +62,40 @@ func (r *trainingMachineRepository) GetAllUser(userId uint) ([]models.TrainingMa
 	return trainingTasks, nil
 }
 
+func (r *trainingMachineRepository) List(query TrainingMachineListQuery) ([]models.TrainingMachine, error) {
+	db := r.withDependencies().Omit("SecretKeyHashed")
+	if query.Name != "" {
+		db = db.Where("LOWER(training_machines.name) LIKE LOWER(?) ESCAPE '!'", taskListPattern(query.Name))
+	}
+	if query.OwnerID != 0 {
+		db = db.Where("training_machines.user_id = ?", query.OwnerID)
+	}
+
+	order := "training_machines.last_activity_at DESC"
+	switch query.Sort {
+	case "newest":
+		order = "training_machines.created_at DESC"
+	case "oldest":
+		order = "training_machines.created_at ASC"
+	case "updated":
+		order = "training_machines.updated_at DESC"
+	case "name-asc":
+		order = "LOWER(training_machines.name) ASC"
+	case "name-desc":
+		order = "LOWER(training_machines.name) DESC"
+	}
+	var machines []models.TrainingMachine
+	err := db.Order(order).Order("training_machines.id ASC").Find(&machines).Error
+	return machines, err
+}
+
+func (r *trainingMachineRepository) OwnerChoices(search string, selected uint) ([]TrainingTaskFilterChoice, error) {
+	db := r.db.Table("users").Select("id, " + ownerFilterLabel + " AS name").
+		Where("users.deleted_at IS NULL").
+		Where("EXISTS (SELECT 1 FROM training_machines WHERE training_machines.user_id = users.id AND training_machines.deleted_at IS NULL)")
+	return listFilterChoices(db, ownerFilterLabel, search, selected)
+}
+
 func (r *trainingMachineRepository) Update(tm *models.TrainingMachine) error {
 	return r.db.Save(tm).Error
 }
@@ -89,6 +130,16 @@ func (m *MockTrainingMachineRepository) GetAll() ([]models.TrainingMachine, erro
 func (m *MockTrainingMachineRepository) GetAllUser(userId uint) ([]models.TrainingMachine, error) {
 	args := m.Called(userId)
 	return args.Get(0).([]models.TrainingMachine), args.Error(1)
+}
+
+func (m *MockTrainingMachineRepository) List(query TrainingMachineListQuery) ([]models.TrainingMachine, error) {
+	args := m.Called(query)
+	return args.Get(0).([]models.TrainingMachine), args.Error(1)
+}
+
+func (m *MockTrainingMachineRepository) OwnerChoices(search string, selected uint) ([]TrainingTaskFilterChoice, error) {
+	args := m.Called(search, selected)
+	return args.Get(0).([]TrainingTaskFilterChoice), args.Error(1)
 }
 
 func (m *MockTrainingMachineRepository) GetByID(id uint) (*models.TrainingMachine, error) {

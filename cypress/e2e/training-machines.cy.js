@@ -37,10 +37,30 @@ describe('Training Machine Management', () => {
         cy.contains('tr', testName).should('not.exist')
     });
 
-    it('userScoped', () => {
-        cy.contains('tr', 'Niels Bohr').should('exist').find('button').should('not.exist')
-        cy.get('input[name="userScoped"]').click();
-        cy.contains('td', 'Niels Bohr').should('not.exist')
+    it('combines name, owner and sort and restores the applied filters', () => {
+        cy.get('input[name="name"]').type('TM');
+        cy.get('select[name="sort"]').select('name-desc');
+        cy.contains('button', 'Apply').click();
+        cy.get('.task-name').first().should('have.text', 'tm2');
+        cy.get('.task-name').last().should('have.text', 'tm1');
+
+        cy.intercept('GET', '/training-machines/filter-choices/owner?*').as('owners');
+        cy.get('#machine-owner-value').click();
+        cy.get('#machine-owner-search').type('nbohr');
+        cy.wait('@owners').its('response.body').should('have.length', 1);
+        cy.contains('#machine-owner-choices button', 'Niels Bohr').click();
+        cy.contains('button', 'Apply').click();
+        cy.location('search').should('contain', 'owner=2').and('contain', 'sort=name-desc');
+        cy.get('.task-name').should('have.length', 1).and('have.text', 'tm2');
+        cy.contains('tr', 'Niels Bohr').find('button').should('not.exist');
+        cy.reload();
+        cy.get('#machine-owner-value').should('have.text', 'Niels Bohr (nbohr)');
+        cy.get('input[name="name"]').should('have.value', 'TM').clear().type('%');
+        cy.contains('button', 'Apply').click();
+        cy.contains('No training machines to show.').should('be.visible');
+        cy.contains('a', 'Clear').click();
+        cy.get('select[name="sort"]').should('have.value', 'activity');
+        cy.get('.task-name').should('have.length', 2);
     });
 
     it('disallows submission without a name', () => {

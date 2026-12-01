@@ -5,15 +5,31 @@
         <h1>{{ .Title }}</h1>
         <a class="task-list-create" href="/training-machines/new">Register Training Machine</a>
     </header>
-    <form method="get" class="flex items-center gap-2">
-        <label for="userScoped">Show only mine</label>
-        <input id="userScoped" type="checkbox" name="userScoped" hx-get="/training-machines/list" hx-trigger="click"
-            hx-target="#training-machine-listing" hx-indicator="#spinner">
+    <form method="get" action="/training-machines" class="task-list-filters" autocomplete="off">
+        <label>Machine name <input type="search" name="name" value="{{ .Name }}"></label>
+        {{ template "searchable_select" .OwnerSelect }}
+        <label>Sort by
+            <select name="sort">
+                {{ range .SortOptions }}
+                <option value="{{ .Value }}"{{ if eq .Value $.Sort }} selected{{ end }}>{{ .Label }}</option>
+                {{ end }}
+            </select>
+        </label>
+        <div class="task-list-actions">
+            <button type="submit">Apply</button>
+            <a href="/training-machines">Clear</a>
+        </div>
     </form>
     <div class="task-list-panel">
-        <div hx-get="/training-machines/list" hx-trigger="load" hx-indicator="#spinner" id="training-machine-listing"></div>
+        <div hx-get="{{ .ListURL }}" hx-trigger="load" hx-indicator="#spinner" id="training-machine-listing"></div>
         <p id="spinner" class="display-htmx-indicator task-list-notice" role="status">Loading training machines…</p>
     </div>
+    <script src="/static/js/searchable-select.js" defer></script>
+    <script>
+        window.addEventListener('pageshow', (event) => {
+            if (event.persisted) document.querySelector('.task-list-filters').reset();
+        });
+    </script>
 </section>
 {{ template "footer" . }}
 {{ end }}
