@@ -7,7 +7,6 @@ import (
 	"github.com/mytkom/AliceTraINT/internal/jalien"
 	"github.com/stretchr/testify/mock"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 const TrainingDatasetPageSize = 25
@@ -99,18 +98,8 @@ func (r *trainingDatasetRepository) List(query TrainingDatasetListQuery) (Traini
 		db = db.Where("training_datasets.created_at < ?", query.CreatedBefore)
 	}
 
-	column, desc := "created_at", true
-	switch query.Sort {
-	case "oldest":
-		desc = false
-	case "updated":
-		column = "updated_at"
-	case "name-asc", "name-desc":
-		column, desc = "name", query.Sort == "name-desc"
-	}
 	var datasets []models.TrainingDataset
-	err := db.Order(clause.OrderByColumn{Column: clause.Column{Table: "training_datasets", Name: column}, Desc: desc}).
-		Order(clause.OrderByColumn{Column: clause.Column{Table: "training_datasets", Name: "id"}, Desc: desc}).
+	err := listOrder(db, "training_datasets", query.Sort).
 		Offset((max(query.Page, 1) - 1) * TrainingDatasetPageSize).Limit(TrainingDatasetPageSize + 1).
 		Find(&datasets).Error
 	if err != nil {

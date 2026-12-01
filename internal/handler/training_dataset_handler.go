@@ -49,27 +49,8 @@ func datasetListFilters(r *http.Request) (repository.TrainingDatasetListQuery, u
 		}
 	}
 	query := repository.TrainingDatasetListQuery{
-		Name: params.Get("name"), Sort: "newest",
+		Name: params.Get("name"), Sort: listSort(r, taskListSortOptions, params), OwnerID: listOwnerID(r, params),
 		Page: datasetPageNumber(values.Get("page"), repository.TrainingDatasetPageSize),
-	}
-	for _, option := range taskListSortOptions {
-		if option.Value == values.Get("sort") {
-			query.Sort = option.Value
-			params.Set("sort", query.Sort)
-			break
-		}
-	}
-	if id, err := strconv.ParseUint(values.Get("owner"), 10, 32); err == nil {
-		query.OwnerID = uint(id)
-	}
-	// Older links scope the list to the signed-in user.
-	if !values.Has("owner") && utils.IsUserScoped(r) {
-		if user, ok := middleware.GetLoggedUser(r); ok && user != nil {
-			query.OwnerID = user.ID
-		}
-	}
-	if query.OwnerID != 0 {
-		params.Set("owner", strconv.FormatUint(uint64(query.OwnerID), 10))
 	}
 	if query.Page > 1 {
 		params.Set("page", strconv.Itoa(query.Page))
@@ -313,7 +294,7 @@ func (h *TrainingDatasetHandler) Delete(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	w.Header().Set("HX-Refresh", "true")
+	utils.HTMXRefresh(w)
 	w.WriteHeader(http.StatusOK)
 }
 

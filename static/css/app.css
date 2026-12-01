@@ -174,7 +174,8 @@ html:has(> .app-shell) {
 }
 
 .app-header :focus-visible,
-.task-list :focus-visible {
+.task-list :focus-visible,
+.task-detail :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 3px;
 }
@@ -512,6 +513,65 @@ html:has(> .app-shell) {
     overflow-wrap: anywhere;
 }
 
+.dataset-content,
+.dataset-periods,
+.not-found .task-list-panel {
+    display: grid;
+    gap: 12px;
+}
+
+.not-found .task-list-panel {
+    justify-items: start;
+}
+
+.dataset-content h2 {
+    font-size: 1.25rem;
+    font-weight: 650;
+}
+
+.dataset-period {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    gap: 4px 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--rule);
+}
+
+.dataset-period h3 {
+    font-size: 1.05rem;
+    font-weight: 650;
+}
+
+.dataset-period p {
+    color: var(--muted);
+}
+
+.dataset-period ul {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.dataset-period li {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 12px;
+    padding: 7px 10px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--surface);
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.dataset-period li span {
+    color: var(--muted);
+    text-align: right;
+}
+
 .task-dataset-deleted {
     color: var(--failed-ink);
 }
@@ -566,8 +626,7 @@ html:has(> .app-shell) {
     display: block;
 }
 
-#task-list-error,
-#dataset-list-error {
+.task-list-error {
     border-color: var(--failed-ink);
     background: var(--failed);
     color: var(--failed-ink);

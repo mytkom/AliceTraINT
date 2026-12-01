@@ -65,7 +65,7 @@ func TestTrainingTaskRepository_ListBoundsSQL(t *testing.T) {
 	db, mock, cleanup := setupTestDB(t)
 	defer cleanup()
 
-	mock.ExpectQuery(`SELECT training_tasks.id, training_tasks.name, training_tasks.created_at, training_tasks.updated_at, training_tasks.status, training_tasks.training_dataset_id,.+ WHERE "training_tasks"."deleted_at" IS NULL ORDER BY "training_tasks"."created_at" DESC,"training_tasks"."id" DESC LIMIT \$1 OFFSET \$2`).
+	mock.ExpectQuery(`SELECT training_tasks.id, training_tasks.name, training_tasks.created_at, training_tasks.updated_at, training_tasks.status, training_tasks.training_dataset_id,.+ WHERE "training_tasks"."deleted_at" IS NULL ORDER BY training_tasks.created_at DESC,"training_tasks"."id" DESC LIMIT \$1 OFFSET \$2`).
 		WithArgs(repository.TrainingTaskPageSize+1, repository.TrainingTaskPageSize).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}))
 

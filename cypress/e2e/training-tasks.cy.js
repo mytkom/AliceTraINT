@@ -263,7 +263,7 @@ describe('Training Tasks Management', () => {
         cy.contains('[role="alert"]', 'Training tasks could not be loaded.').should('be.visible');
         cy.contains('button', 'Apply').click();
         cy.contains('a', 'LHC24b1b Task 2').should('be.visible');
-        cy.get('#task-list-error').should('not.be.visible');
+        cy.get('.task-list-error').should('not.be.visible');
     });
 
     for (const [size, width, height] of [['desktop', 1440, 900], ['mobile', 390, 844]]) {

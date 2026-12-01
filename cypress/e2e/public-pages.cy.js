@@ -65,4 +65,14 @@ describe('Public landing and documentation', () => {
             });
         });
     });
+
+    it('shows missing pages and docs inside the shell with status 404', () => {
+        for (const path of ['/no-such-page', '/docs/no-such-page']) {
+            cy.request({ url: path, failOnStatusCode: false }).its('status').should('eq', 404);
+            cy.visit(path, { failOnStatusCode: false, onBeforeLoad: setLightTheme });
+            cy.contains('h1', 'Page not found').should('be.visible');
+            cy.get('.app-header').contains('a', 'Docs').should('be.visible');
+            cy.contains('a', 'Go to the home page').should('have.attr', 'href', '/');
+        }
+    });
 });

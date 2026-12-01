@@ -30,7 +30,7 @@ func TestTrainingMachineHandler_Index(t *testing.T) {
 	ut.Router.ServeHTTP(rr, req)
 
 	assert.Equal(t, http.StatusOK, rr.Code)
-	assert.Contains(t, rr.Body.String(), "Training Machines")
+	assert.Contains(t, rr.Body.String(), "<h1>Training machines</h1>")
 }
 
 func TestTrainingMachineHandler_List(t *testing.T) {
@@ -76,7 +76,7 @@ func TestTrainingMachineHandler_ListOrder(t *testing.T) {
 		require.NoError(t, ut.TrainingMachine.Create(machine))
 	}
 	for sort, names := range map[string][]string{
-		"activity": {"alpha", "Beta", "Gamma"}, "unknown": {"alpha", "Beta", "Gamma"},
+		"activity": {"alpha", "Gamma", "Beta"}, "unknown": {"alpha", "Gamma", "Beta"},
 		"newest": {"Gamma", "alpha", "Beta"}, "oldest": {"Beta", "alpha", "Gamma"},
 		"updated": {"Beta", "alpha", "Gamma"}, "name-asc": {"alpha", "Beta", "Gamma"},
 		"name-desc": {"Gamma", "Beta", "alpha"},
@@ -191,6 +191,7 @@ func TestTrainingMachineHandler_Delete(t *testing.T) {
 	ut.Router.ServeHTTP(rr, req)
 
 	assert.Equal(t, http.StatusOK, rr.Code)
+	assert.Equal(t, "true", rr.Header().Get("HX-Refresh"))
 
 	deletedMachine, err := ut.TrainingMachine.GetByID(trainingMachine.ID)
 	assert.Error(t, err)

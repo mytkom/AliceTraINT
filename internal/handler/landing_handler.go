@@ -17,7 +17,8 @@ func (h *LandingHandler) Index(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.URL.Path != "/" {
-		err := h.ExecuteTemplate(w, "not-found", nil)
+		w.WriteHeader(http.StatusNotFound)
+		err := h.ExecuteTemplate(w, "not-found", struct{ Title string }{"Page not found"})
 		if err != nil {
 			writeError(w, r, http.StatusInternalServerError, "unexpected internal server error", err)
 		}

@@ -794,3 +794,30 @@ func TestTrainingDatasetHandler_ExploreDirectory_Unauthorized(t *testing.T) {
 func TestTrainingDatasetHandler_FindAods_Unauthorized(t *testing.T) {
 	testUnauthorized(t, "POST", "/training-datasets/drafts", nil)
 }
+
+func TestTrainingDatasetHandler_ListSortsNamesWithoutCase(t *testing.T) {
+	ut, cleanup := setupIntegrationTest(t)
+	defer cleanup()
+
+	user := &models.User{CernPersonId: "12345", Username: "user1"}
+	require.NoError(t, ut.User.Create(user))
+	for _, name := range []string{"beta", "Alpha", "Gamma"} {
+		require.NoError(t, ut.TrainingDataset.Create(&models.TrainingDataset{Name: name, UserId: user.ID}))
+	}
+	for sort, names := range map[string][]string{
+		"name-asc": {"Alpha", "beta", "Gamma"}, "name-desc": {"Gamma", "beta", "Alpha"},
+	} {
+		req, err := http.NewRequest("GET", "/training-datasets/list?sort="+sort, nil)
+		require.NoError(t, err)
+		HTMXReq(req)
+		rr := addSessionCookie(t, ut.Auth, req, user.ID)
+		ut.Router.ServeHTTP(rr, req)
+		require.Equal(t, http.StatusOK, rr.Code)
+		previous := -1
+		for _, name := range names {
+			index := strings.Index(rr.Body.String(), ">"+name+"</a>")
+			require.Greater(t, index, previous, sort+" "+name)
+			previous = index
+		}
+	}
+}

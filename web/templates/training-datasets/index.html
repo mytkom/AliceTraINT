@@ -61,25 +61,12 @@
     </form>
     <div class="task-list-panel">
         <div id="spinner" class="display-htmx-indicator task-list-notice" role="status">Loading training datasets…</div>
-        <div id="training-datasets-listing" hx-get="{{ .ListURL }}" hx-trigger="load" hx-indicator="#spinner"></div>
-        <p id="dataset-list-error" class="task-list-notice" role="alert" hidden>Training datasets could not be loaded.</p>
+        <div id="training-datasets-listing" data-list hx-get="{{ .ListURL }}" hx-trigger="load" hx-indicator="#spinner"></div>
+        <p class="task-list-notice task-list-error" role="alert" hidden>Training datasets could not be loaded.</p>
     </div>
     <script src="/static/js/searchable-select.js" defer></script>
     <script src="/static/js/task-list-dates.js" defer></script>
-    <script>
-        (() => {
-            const listing = document.getElementById('training-datasets-listing');
-            const form = listing.closest('section').querySelector('form');
-            window.addEventListener('pageshow', (event) => {
-                if (event.persisted) form.reset();
-            });
-            const error = document.getElementById('dataset-list-error');
-            listing.addEventListener('htmx:beforeRequest', () => { error.hidden = true; });
-            listing.addEventListener('htmx:afterRequest', (event) => {
-                if (event.detail.elt === listing) error.hidden = event.detail.successful;
-            });
-        })();
-    </script>
+    <script src="/static/js/list-page.js" defer></script>
 </section>
 {{ template "footer" . }}
 {{ end }}

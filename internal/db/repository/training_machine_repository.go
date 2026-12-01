@@ -71,21 +71,11 @@ func (r *trainingMachineRepository) List(query TrainingMachineListQuery) ([]mode
 		db = db.Where("training_machines.user_id = ?", query.OwnerID)
 	}
 
-	order := "training_machines.last_activity_at DESC"
-	switch query.Sort {
-	case "newest":
-		order = "training_machines.created_at DESC"
-	case "oldest":
-		order = "training_machines.created_at ASC"
-	case "updated":
-		order = "training_machines.updated_at DESC"
-	case "name-asc":
-		order = "LOWER(training_machines.name) ASC"
-	case "name-desc":
-		order = "LOWER(training_machines.name) DESC"
+	if query.Sort == "" {
+		query.Sort = "activity"
 	}
 	var machines []models.TrainingMachine
-	err := db.Order(order).Order("training_machines.id ASC").Find(&machines).Error
+	err := listOrder(db, "training_machines", query.Sort).Find(&machines).Error
 	return machines, err
 }
 

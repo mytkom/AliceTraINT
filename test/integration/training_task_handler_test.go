@@ -585,3 +585,46 @@ func TestTrainingTaskHandler_Restart(t *testing.T) {
 	assert.Nil(t, queued.TrainingMachineId)
 	assert.Equal(t, task.Configuration, queued.Configuration)
 }
+
+func TestTrainingTaskHandler_ListSharesOwnerAndNameOrder(t *testing.T) {
+	ut, cleanup := setupIntegrationTest(t)
+	defer cleanup()
+
+	owner := &models.User{CernPersonId: "1", Username: "owner", Email: "owner@example.com"}
+	other := &models.User{CernPersonId: "2", Username: "other", Email: "other@example.com"}
+	require.NoError(t, ut.User.Create(owner))
+	require.NoError(t, ut.User.Create(other))
+	dataset := models.TrainingDataset{Name: "Dataset", UserId: owner.ID}
+	require.NoError(t, ut.TrainingDataset.Create(&dataset))
+	for _, task := range []models.TrainingTask{
+		{Name: "beta", UserId: owner.ID}, {Name: "Alpha", UserId: owner.ID}, {Name: "Gamma", UserId: other.ID},
+	} {
+		task.TrainingDatasetId = dataset.ID
+		require.NoError(t, ut.TrainingTask.Create(&task))
+	}
+	list := func(query string) string {
+		req, err := http.NewRequest("GET", "/training-tasks/list?"+query, nil)
+		require.NoError(t, err)
+		HTMXReq(req)
+		rr := addSessionCookie(t, ut.Auth, req, owner.ID)
+		ut.Router.ServeHTTP(rr, req)
+		require.Equal(t, http.StatusOK, rr.Code)
+		return rr.Body.String()
+	}
+	assertOrder := func(body string, names ...string) {
+		t.Helper()
+		previous := -1
+		for _, name := range names {
+			index := strings.Index(body, ">"+name+"</a>")
+			require.Greater(t, index, previous, name)
+			previous = index
+		}
+	}
+
+	// Links saved from the former Show only mine checkbox keep their scope.
+	scoped := list("userScoped=on&sort=name-asc")
+	assertOrder(scoped, "Alpha", "beta")
+	assert.NotContains(t, scoped, ">Gamma</a>")
+	assertOrder(list("sort=name-desc"), "Gamma", "beta", "Alpha")
+	assert.Contains(t, scoped, " UTC</time>")
+}

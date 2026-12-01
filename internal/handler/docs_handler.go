@@ -64,7 +64,8 @@ func (h *DocsHandler) Show(w http.ResponseWriter, r *http.Request) {
 	doc, err := h.Service.GetDoc(slug)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			err = h.ExecuteTemplate(w, "not-found", nil)
+			w.WriteHeader(http.StatusNotFound)
+			err = h.ExecuteTemplate(w, "not-found", struct{ Title string }{"Page not found"})
 			if err != nil {
 				writeError(w, r, http.StatusInternalServerError, "unexpected internal server error", err)
 				return

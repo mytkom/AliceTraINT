@@ -5,9 +5,9 @@
     <div class="task-list-panel">
         <dl class="task-detail-metadata machine-metadata">
             <div><dt>Created by</dt><dd>{{ .TrainingMachine.User.FirstName }} {{ .TrainingMachine.User.FamilyName }} ({{ .TrainingMachine.User.Username }})</dd></div>
-            <div><dt>Last activity at</dt><dd>{{ if .TrainingMachine.LastActivityAt.IsZero }}Never Active{{ else }}{{ .TrainingMachine.LastActivityAt.Format "02 Jan 06 15:04 MST" }}{{ end }}</dd></div>
-            <div><dt>Created at</dt><dd>{{ .TrainingMachine.CreatedAt.Format "02 Jan 06 15:04 MST" }}</dd></div>
-            <div><dt>Last update</dt><dd>{{ .TrainingMachine.UpdatedAt.Format "02 Jan 06 15:04 MST" }}</dd></div>
+            <div><dt>Last activity at</dt><dd>{{ if .TrainingMachine.LastActivityAt.IsZero }}Never active{{ else }}{{ template "utc_time" .TrainingMachine.LastActivityAt }}{{ end }}</dd></div>
+            <div><dt>Created at</dt><dd>{{ template "utc_time" .TrainingMachine.CreatedAt }}</dd></div>
+            <div><dt>Last update</dt><dd>{{ template "utc_time" .TrainingMachine.UpdatedAt }}</dd></div>
         </dl>
     </div>
 </section>

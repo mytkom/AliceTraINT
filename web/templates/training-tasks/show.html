@@ -15,7 +15,7 @@
         {{ if .Plots.Page }}{{ template "training-tasks_atlas" . }}{{ end }}
         <aside class="atlas-sidebar" aria-label="Result files">
             <section class="atlas-panel atlas-logs" aria-labelledby="log-heading">
-                <h2 id="log-heading">Log Files</h2>
+                <h2 id="log-heading">Log files</h2>
                 {{ range .LogFiles }}
                 <article>
                     <strong>{{ .Name }}</strong>
@@ -27,7 +27,7 @@
             </section>
             {{ if .OnnxFiles }}
             <section class="atlas-panel atlas-models">
-                <h2>ONNX Files</h2>
+                <h2>ONNX files</h2>
                 {{ range .OnnxFiles }}
                 <article><strong>{{ .Name }}</strong>
                     <div class="atlas-actions"><a href="{{ .File.Path }}" download>Download</a></div>
@@ -53,8 +53,8 @@
             </dd></div>
             <div><dt>Subsample events</dt><dd>{{ if eq .TrainingTask.SubsampleEventCount 0 }}All{{ else }}{{ .TrainingTask.SubsampleEventCount }}{{ end }}</dd></div>
             <div><dt>Created by</dt><dd>{{ .TrainingTask.User.FirstName }} {{ .TrainingTask.User.FamilyName }} ({{ .TrainingTask.User.Username }})</dd></div>
-            <div><dt>Created at</dt><dd>{{ .TrainingTask.CreatedAt.UTC.Format "02/01/2006 15:04 UTC" }}</dd></div>
-            <div><dt>Last updated</dt><dd>{{ .TrainingTask.UpdatedAt.UTC.Format "02/01/2006 15:04 UTC" }}</dd></div>
+            <div><dt>Created at</dt><dd>{{ template "utc_time" .TrainingTask.CreatedAt }}</dd></div>
+            <div><dt>Last update</dt><dd>{{ template "utc_time" .TrainingTask.UpdatedAt }}</dd></div>
         </dl>
     </section>
 

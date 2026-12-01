@@ -2,13 +2,16 @@
 {{ template "header" . }}
 <section class="task-list">
     <header class="task-list-heading"><h1 class="dataset-name">{{ .TrainingDataset.Name }}</h1></header>
-    <div class="grid grid-cols-1 justify-stretch items-start gap-3 w-full">
-        <p>Created by: {{ .TrainingDataset.User.FirstName }} {{ .TrainingDataset.User.FamilyName }} ({{ .TrainingDataset.User.Username }})</p>
-
-        <p>Created at: {{ .TrainingDataset.CreatedAt.Format "02 Jan 06 15:04 MST" }}</p>
-        <p>Last update at: {{ .TrainingDataset.UpdatedAt.Format "02 Jan 06 15:04 MST" }}</p>
+    <div class="task-list-panel">
+        <dl class="task-detail-metadata machine-metadata">
+            <div><dt>Created by</dt><dd>{{ .TrainingDataset.User.FirstName }} {{ .TrainingDataset.User.FamilyName }} ({{ .TrainingDataset.User.Username }})</dd></div>
+            <div><dt>Created at</dt><dd>{{ template "utc_time" .TrainingDataset.CreatedAt }}</dd></div>
+            <div><dt>Last update</dt><dd>{{ template "utc_time" .TrainingDataset.UpdatedAt }}</dd></div>
+        </dl>
+    </div>
+    <section class="task-list-panel dataset-content" aria-labelledby="dataset-content-heading">
         <h2 id="dataset-content-heading">Content</h2>
-        <div id="dataset-content" aria-labelledby="dataset-content-heading">
+        <div id="dataset-content">
             {{ if or .Periods (eq .Pager.Page 1) }}
             {{ template "aod_period_content" .Periods }}
             {{ else }}
@@ -16,7 +19,7 @@
             {{ end }}
             {{ template "training-datasets_pager" .Pager }}
         </div>
-    </div>
+    </section>
 </section>
 {{ template "footer" . }}
 {{ end }}

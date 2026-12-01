@@ -164,7 +164,7 @@ func TestTrainingDatasetRepository_ListBounds(t *testing.T) {
 	for id := 26; id <= 51; id++ {
 		rows.AddRow(id, "Data")
 	}
-	mock.ExpectQuery(`SELECT training_datasets.id, training_datasets.name, training_datasets.user_id, training_datasets.created_at, training_datasets.updated_at,"User"."id" AS "User__id".*FROM "training_datasets" LEFT JOIN "users".*WHERE .*LOWER\(training_datasets.name\) LIKE LOWER\(\$1\) ESCAPE '!'.*training_datasets.user_id = \$2.*training_datasets.created_at >= \$3.*training_datasets.created_at < \$4.*"training_datasets"."deleted_at" IS NULL ORDER BY "training_datasets"."created_at","training_datasets"."id" LIMIT \$5 OFFSET \$6`).
+	mock.ExpectQuery(`SELECT training_datasets.id, training_datasets.name, training_datasets.user_id, training_datasets.created_at, training_datasets.updated_at,"User"."id" AS "User__id".*FROM "training_datasets" LEFT JOIN "users".*WHERE .*LOWER\(training_datasets.name\) LIKE LOWER\(\$1\) ESCAPE '!'.*training_datasets.user_id = \$2.*training_datasets.created_at >= \$3.*training_datasets.created_at < \$4.*"training_datasets"."deleted_at" IS NULL ORDER BY training_datasets.created_at,"training_datasets"."id" LIMIT \$5 OFFSET \$6`).
 		WithArgs("%x!_!%%", 7, from, before, 26, 25).WillReturnRows(rows)
 
 	page, err := repo.List(repository.TrainingDatasetListQuery{

@@ -135,25 +135,36 @@ func (r *trainingTaskRepository) List(query TrainingTaskListQuery) (TrainingTask
 		db = db.Where("training_tasks.created_at < ?", query.CreatedBefore)
 	}
 
-	column, desc := "created_at", true
-	switch query.Sort {
-	case "oldest":
-		desc = false
-	case "updated":
-		column = "updated_at"
-	case "name-asc", "name-desc":
-		column, desc = "name", query.Sort == "name-desc"
-	}
 	offset := (max(query.Page, 1) - 1) * TrainingTaskPageSize
 	var page TrainingTaskPage
-	err := db.Order(clause.OrderByColumn{Column: clause.Column{Table: "training_tasks", Name: column}, Desc: desc}).
-		Order(clause.OrderByColumn{Column: clause.Column{Table: "training_tasks", Name: "id"}, Desc: desc}).
+	err := listOrder(db, "training_tasks", query.Sort).
 		Offset(offset).Limit(TrainingTaskPageSize + 1).Find(&page.Tasks).Error
 	if len(page.Tasks) > TrainingTaskPageSize {
 		page.Tasks = page.Tasks[:TrainingTaskPageSize]
 		page.HasNext = true
 	}
 	return page, err
+}
+
+// listOrder applies the sort orders shared by the task, dataset and machine
+// lists. Names sort without regard to case, and the ID breaks ties in the
+// same direction. Unknown values sort newest first.
+func listOrder(db *gorm.DB, table, sort string) *gorm.DB {
+	column, desc := table+".created_at", true
+	switch sort {
+	case "oldest":
+		desc = false
+	case "updated":
+		column = table + ".updated_at"
+	case "activity":
+		column = table + ".last_activity_at"
+	case "name-asc", "name-desc":
+		column, desc = "LOWER("+table+".name)", sort == "name-desc"
+	}
+	return db.Order(clause.OrderBy{Columns: []clause.OrderByColumn{
+		{Column: clause.Column{Name: column, Raw: true}, Desc: desc},
+		{Column: clause.Column{Table: table, Name: "id"}, Desc: desc},
+	}})
 }
 
 func taskListPattern(value string) string {
