@@ -5,5 +5,5 @@ data
 **/__debug*
 .vscode
 docker-for-azure/activate
-node_modules/
+node_modules
 artifacts/browser/
