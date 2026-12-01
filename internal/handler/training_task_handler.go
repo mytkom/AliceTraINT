@@ -325,7 +325,7 @@ func (h *TrainingTaskHandler) Show(w http.ResponseWriter, r *http.Request) {
 		Search, Category string
 		Pager            datasetPager
 		OnnxFiles        []models.TrainingTaskResult
-		LogRuns          []taskLogRun
+		LogSteps         []taskLogStep
 		HasConfiguration bool
 		CanRestart       bool
 	}
@@ -364,7 +364,7 @@ func (h *TrainingTaskHandler) Show(w http.ResponseWriter, r *http.Request) {
 		Category:         category,
 		Pager:            datasetPageLinks(r.URL.Path, params, plots.Page, len(plots.Items) > 0, plots.Last < plots.Total, "Plot pages"),
 		OnnxFiles:        tt.OnnxFiles,
-		LogRuns:          taskLogRuns(tt.LogFiles),
+		LogSteps:         taskLogSteps(tt.LogFiles),
 		HasConfiguration: utils.HasConfiguration(tt.TrainingTask.Configuration),
 		CanRestart:       user != nil && tt.TrainingTask.UserId == user.ID && tt.TrainingTask.Status == models.Failed,
 	})

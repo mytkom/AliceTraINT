@@ -117,19 +117,13 @@ func seedGalleries(db *gorm.DB, dataDir string) error {
 		if err := db.CreateInBatches(&results, 100).Error; err != nil {
 			return err
 		}
-		// A failed first run, then the complete restarted run, as the
-		// training module uploads them.
+		// Logs and models in the order the training module uploads them.
 		type artifact struct {
 			name, file string
 			kind       models.TrainingTaskResultType
 			status     models.TrainingTaskStatus
 		}
-		artifacts := []artifact{
-			{"dataset_out.log", "run1-dataset_out.log", models.Log, models.Training},
-			{"dataset_err.log", "run1-dataset_err.log", models.Log, models.Training},
-			{"pdi_train_out.log", "run1-pdi_train_out.log", models.Log, models.Training},
-			{"pdi_train_err.log", "run1-pdi_train_err.log", models.Log, models.Training},
-		}
+		var artifacts []artifact
 		for _, name := range []string{"dataset_out.log", "dataset_err.log", "pdi_train_out.log", "pdi_train_err.log"} {
 			artifacts = append(artifacts, artifact{name, name, models.Log, models.Training})
 		}

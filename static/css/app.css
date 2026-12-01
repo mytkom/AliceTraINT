@@ -1615,8 +1615,7 @@ html:has(> .app-shell) {
     gap: 0 .6rem;
 }
 
-.atlas-log-step time,
-.atlas-log-run {
+.atlas-log-step time {
     color: var(--muted);
     font-size: .8125rem;
 }
@@ -1625,19 +1624,6 @@ html:has(> .app-shell) {
     padding-block: .15rem;
 }
 
-.atlas-log-run {
-    margin-top: .5rem;
-}
-
-details.atlas-log-run {
-    margin-top: .9rem;
-    padding-top: .6rem;
-    border-top: 1px solid var(--rule);
-}
-
-details.atlas-log-run summary {
-    cursor: pointer;
-}
 
 .plot-viewer {
     margin: auto;

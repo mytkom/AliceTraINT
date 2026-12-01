@@ -48,8 +48,6 @@ The number in the CCDB name is the particle's PDG code, with a leading `0` for t
 
 When a task fails, the last log uploaded belongs to the step that failed. Its error log usually explains why.
 
-A restarted task keeps the logs of its earlier runs. The latest run is shown first, and each earlier run is collapsed under **Earlier run** with its start time.
-
 ## Uploading to CCDB
 
 **Upload to CCDB** appears at the top of **ONNX files** once the task is Completed ([Task statuses](/docs/training-tasks#sec-task-statuses)). Click it and confirm, and AliceTraINT uploads all six models to CCDB under the path the operator configured (see [Configuration](/docs/configuration#sec-ccdb)). The task's status then changes to Uploaded.

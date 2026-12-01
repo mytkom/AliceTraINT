@@ -61,9 +61,6 @@ describe('Results atlas', () => {
         cy.get('.atlas-logs > .atlas-log-steps > li').should('have.length', 2).first().should('contain.text', 'Training').and('contain.text', 'dataset_out.log');
         cy.get('.atlas-logs > .atlas-log-steps > li').last().should('contain.text', 'Benchmarking');
         cy.get('.atlas-logs > .atlas-log-steps a[target=_blank][href="/data/pdi_plots_out.log"]').should('be.visible');
-        cy.get('.atlas-logs details.atlas-log-run').should('not.have.attr', 'open');
-        cy.get('.atlas-logs details.atlas-log-run').should('contain.text', 'Earlier run')
-            .find('a[href="/data/run1-pdi_train_err.log"]').should('have.length', 2);
         cy.get('.atlas-models .atlas-file-list li').should('have.length', 6);
         cy.get('.atlas-models a[download][href="/data/pion.onnx"]').should('have.attr', 'aria-label', 'Download pion.onnx');
         cy.get('.atlas-sidebar a[download]').each(link => cy.request(link.attr('href')).its('status').should('eq', 200));
