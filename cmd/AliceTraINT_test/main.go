@@ -98,7 +98,7 @@ func serve(root string) error {
 
 	// Add logging middleware
 	logMw := middleware.NewLogMw()
-	loggedR := logMw(r)
+	loggedR := logMw(authService.LoadAndSave(r))
 
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
