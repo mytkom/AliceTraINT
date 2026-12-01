@@ -114,6 +114,7 @@ func (qs *QueueService) CreateTrainingTaskResult(ttID uint, file multipart.File,
 		if err != nil {
 			log.Printf("Thumbnail unavailable for %s: %v", fileModel.Path, err)
 		} else {
+			//nolint:errcheck
 			preview.Close()
 		}
 	}
