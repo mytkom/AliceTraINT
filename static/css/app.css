@@ -1306,6 +1306,15 @@ html:has(> .app-shell) {
     margin-top: 6px;
 }
 
+/* Keep both desktop lists level when only one of them has more pages. */
+@media (min-width: 961px) {
+    .dataset-file-pager[hidden] {
+        display: flex;
+        visibility: hidden;
+        margin-top: 6px;
+    }
+}
+
 .dataset-file-pager button {
     min-height: 36px;
     padding: 2px 8px;
