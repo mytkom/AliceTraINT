@@ -70,9 +70,11 @@ The other variables in `.env.example` are paths inside the container and keep th
 
 ## Checking that it works
 
-Open **Machines** to see the most recently active machines first. Enter part of a machine name, choose an owner under **Created by**, or change **Sort by**, then click **Apply**. The owner picker searches names and usernames. **Clear** restores the full list and its default order. Click a machine name to see its owner, last activity, creation time and last update. **Last activity at** shows **Never Active** until the module first asks for work, then updates with each request. The container's log, from `docker logs alicetraint-module`, shows a request to `/training-machines/<machine id>/training-task` at the same interval.
+Open **Machines** to see the most recently active machines first. Enter part of a machine name, choose an owner under **Created by**, or change **Sort by**, then click **Apply**. The owner picker searches names and usernames. **Clear** restores the full list and its default order. Click a machine name to see its owner, last activity, creation time and last update. **Last activity at** shows **Never active** until the module first asks for work, then updates with each request. Times are in UTC. The container's log, from `docker logs alicetraint-module`, shows a request to `/training-machines/<machine id>/training-task` at the same interval.
 
-![Training machines with their owners and last activity](/docs/static/2-training-machines/1-setting-up-a-training-machine/machines.png)
+![Training machines with their owners and last activity, and the Created by picker open](/docs/static/2-training-machines/1-setting-up-a-training-machine/machines.png)
+
+To retire a machine, click **Remove** in its row. Only the machine owner sees the button. A removed machine can no longer get tasks, and its name stays taken, so register a replacement under a new name.
 
 ## Dataset cache
 

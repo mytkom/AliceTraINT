@@ -85,14 +85,15 @@ Every request passes through `LogMw` and `RecoverMw`, which log the request and 
 ```mermaid
 flowchart TD
   accTitle: Request middleware
-  accDescr: A request passes LogMw and RecoverMw, then the router. Routes for training datasets, tasks and machines pass AuthMw, then BlockHTMXMw for full pages or ValidateHTMXMw for partials, and CacheMw on the directory listing route, before the handler. The landing page and the docs pass only BlockHTMXMw. Queue routes go straight to the handler. The handler calls a service, which uses a repository to reach the database.
+  accDescr: A request passes LogMw and RecoverMw, then the router. Routes for training datasets, tasks and machines pass AuthMw, then BlockHTMXMw for full pages or ValidateHTMXMw for partials and file browser changes, and CacheMw on the directory listing route, before the handler. JSON lookups go from AuthMw straight to the handler. The landing page and the docs pass only BlockHTMXMw. Queue routes go straight to the handler. The handler calls a service, which uses a repository to reach the database.
 
   request([Request]) --> log[LogMw] --> recover[RecoverMw] --> router[Router]
   router -->|"/ and /docs"| block[BlockHTMXMw]
   router -->|datasets, tasks, machines| auth[AuthMw]
   router -->|queue routes| handler
   auth -->|full-page routes| block
-  auth -->|partial and file browser routes| validate[ValidateHTMXMw]
+  auth -->|partials and draft changes| validate[ValidateHTMXMw]
+  auth -->|filter choices and draft reads| handler
   validate -->|explore-directory| cachemw[CacheMw]
   block & validate & cachemw --> handler[Handler]
   handler --> service[Service] --> repository[Repository] --> db[(Database)]
@@ -100,7 +101,7 @@ flowchart TD
 
 `AuthMw` checks the session and puts the logged-in user into the request context. Without a login, it redirects to the landing page.
 
-The two HTMX middleware keep full pages and partials apart. HTMX marks every request it sends with the [request header](https://htmx.org/reference/#request_headers) `HX-Request: true`. A full page, such as `/training-tasks`, includes the header, the navigation and the footer, so loading one through HTMX would nest a second page inside the first. A partial, such as `/training-tasks/list`, is an HTML fragment meant to replace part of a page, so opening it directly in the browser shows an unstyled piece of a page. `BlockHTMXMw` therefore rejects HTMX requests on full pages, and `ValidateHTMXMw` accepts only HTMX requests on partials. Both answer a request of the wrong kind with status 422. The dataset file browser sends the same header on its JSON requests.
+The two HTMX middleware keep full pages and partials apart. HTMX marks every request it sends with the [request header](https://htmx.org/reference/#request_headers) `HX-Request: true`. A full page, such as `/training-tasks`, includes the header, the navigation and the footer, so loading one through HTMX would nest a second page inside the first. A partial, such as `/training-tasks/list`, is an HTML fragment meant to replace part of a page, so opening it directly in the browser shows an unstyled piece of a page. `BlockHTMXMw` therefore rejects HTMX requests on full pages, and `ValidateHTMXMw` accepts only HTMX requests on partials. Both answer a request of the wrong kind with status 422. The dataset file browser sends the same header on its JSON requests. The JSON lookups behind the searchable pickers and the draft reads (`GET /training-datasets/drafts` and `GET /training-datasets/drafts/{id}`) need only a login.
 
 The routes that training modules call (`/training-machines/{id}/training-task` and the `/training-tasks/{id}/…` status and result routes) have no middleware of their own. Their handler checks the machine's secret key from the `Secret-Id` header and answers 401 if it does not match.
 
