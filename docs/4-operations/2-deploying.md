@@ -12,7 +12,9 @@ The web app migrates the database itself when it starts. Sessions are kept in me
 
 ## Rolling back
 
-Roll the deployment back to the previous image in the PaaS console. The database migrations only add tables and columns, so an older version normally runs on a newer database.
+Roll the deployment back to the previous image in the PaaS console. Most database migrations only add tables and columns, which an older version ignores.
+
+The exception is the unique index on dataset names. It now covers only datasets that are not removed, so a new dataset can take a removed dataset's name. Versions released before December 2026 recreate the index over all names when they start, and fail to start if two datasets share a name, including removed ones. Before rolling back to such a version, rename the removed dataset of each such pair in the database.
 
 ## First-time setup
 
