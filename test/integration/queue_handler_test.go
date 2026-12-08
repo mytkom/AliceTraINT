@@ -5,16 +5,24 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	"image/png"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/mytkom/AliceTraINT/internal/db/models"
+	"github.com/mytkom/AliceTraINT/internal/handler"
 	"github.com/mytkom/AliceTraINT/internal/jalien"
+	"github.com/mytkom/AliceTraINT/internal/service"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 )
 
 func setupTestUserAndTask(t *testing.T, ut *IntegrationTestUtils) (*models.User, *models.TrainingTask, *models.TrainingMachine) {
@@ -138,6 +146,46 @@ func TestQueueHandler_CreateTrainingTaskResult_Success(t *testing.T) {
 	assert.Equal(t, ttr.Description, resTtr.Description)
 	assert.Equal(t, ttr.Type, resTtr.Type)
 	assert.Equal(t, ttr.File.Path, resTtr.File.Path)
+}
+
+func TestQueueHandler_UploadPlotWithCategory(t *testing.T) {
+	ut, cleanup := setupIntegrationTest(t)
+	defer cleanup()
+	_, task, machine := setupTestUserAndTask(t, ut)
+	dir := t.TempDir()
+	files := service.NewLocalFileService(dir)
+	mux := http.NewServeMux()
+	handler.InitQueueRoutes(mux, ut.Env, files, ut.Hasher)
+	var plot bytes.Buffer
+	require.NoError(t, png.Encode(&plot, image.NewRGBA(image.Rect(0, 0, 320, 180))))
+	fields := map[string]string{"name": "pion_purity", "file-type": "1", "category": " Validation curves "}
+	buf, mw := prepareMultipartData(t, fields, "file", "pion.png", plot.Bytes())
+	req := newRequestWithMultipart(t, "POST", fmt.Sprintf("/training-tasks/%d/training-task-results", task.ID), &buf, mw.FormDataContentType(), machine.SecretKeyHashed)
+	rr := httptest.NewRecorder()
+	mux.ServeHTTP(rr, req)
+	require.Equal(t, http.StatusCreated, rr.Code, rr.Body.String())
+	var result models.TrainingTaskResult
+	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &result))
+	stored, err := ut.TrainingTaskResult.GetByID(result.ID)
+	require.NoError(t, err)
+	require.NotNil(t, stored.Category)
+	require.Equal(t, "Validation curves", *stored.Category)
+	original := filepath.Join(dir, strings.TrimPrefix(result.File.Path, service.DataURLPrefix))
+	thumbnail := original + ".thumb.jpg"
+	eager, err := os.ReadFile(thumbnail)
+	require.NoError(t, err)
+	require.NoError(t, os.Remove(thumbnail))
+	file, err := files.OpenPlotThumbnail(result.File.Path, 1)
+	require.NoError(t, err)
+	require.NoError(t, file.Close())
+	lazy, err := os.ReadFile(thumbnail)
+	require.NoError(t, err)
+	require.Equal(t, eager, lazy)
+	// A cached read must not need to decode the source again.
+	require.NoError(t, os.WriteFile(original, []byte("invalid image"), 0600))
+	file, err = files.OpenPlotThumbnail(result.File.Path, 1)
+	require.NoError(t, err)
+	require.NoError(t, file.Close())
 }
 
 func TestQueueHandler_UpdateStatus_Unauthorized(t *testing.T) {

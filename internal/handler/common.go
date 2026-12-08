@@ -37,6 +37,7 @@ func writeError(w http.ResponseWriter, r *http.Request, status int, publicMsg st
 // response formatting.
 func handleServiceError(w http.ResponseWriter, r *http.Request, err error) {
 	var notFound *service.ErrHandlerNotFound
+	var forbidden *service.ErrHandlerForbidden
 	var validation *service.ErrHandlerValidation
 	var external *service.ErrExternalServiceTimeout
 	var internal *service.ErrInternal
@@ -44,6 +45,8 @@ func handleServiceError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.As(err, &notFound):
 		writeError(w, r, http.StatusNotFound, err.Error(), err)
+	case errors.As(err, &forbidden):
+		writeError(w, r, http.StatusForbidden, err.Error(), err)
 	case errors.As(err, &validation):
 		writeError(w, r, http.StatusUnprocessableEntity, err.Error(), err)
 	case errors.As(err, &external):

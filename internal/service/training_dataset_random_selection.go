@@ -7,32 +7,33 @@ import (
 	"github.com/mytkom/AliceTraINT/internal/jalien"
 )
 
-func (s *TrainingDatasetService) SelectRandomAODSubset(path string, runCount, filesPerRun int, minSizeBytes uint64) ([]jalien.AODFile, error) {
+func (s *TrainingDatasetService) SelectRandomAODSubset(path string, runCount, filesPerRun int, minSizeBytes uint64) ([]jalien.AODFile, []jalien.AODFile, error) {
 	if path == "" {
-		return nil, &ErrHandlerValidation{
+		return nil, nil, &ErrHandlerValidation{
 			Field: "path",
 			Msg:   "is required",
 		}
 	}
 	if runCount <= 0 {
-		return nil, &ErrHandlerValidation{
+		return nil, nil, &ErrHandlerValidation{
 			Field: "runCount",
 			Msg:   "must be > 0",
 		}
 	}
 	if filesPerRun <= 0 {
-		return nil, &ErrHandlerValidation{
+		return nil, nil, &ErrHandlerValidation{
 			Field: "filesPerRun",
 			Msg:   "must be > 0",
 		}
 	}
 
-	aods, err := s.JAliEn.FindAODFiles(path)
+	available, err := s.JAliEn.FindAODFiles(path)
 	if err != nil {
-		return nil, mapJAlienError("FindAODFiles", err)
+		return nil, nil, mapJAlienError("FindAODFiles", err)
 	}
+	aods := available
 	if len(aods) == 0 {
-		return nil, &ErrHandlerValidation{
+		return nil, nil, &ErrHandlerValidation{
 			Field: "path",
 			Msg:   "has no AOD files",
 		}
@@ -47,7 +48,7 @@ func (s *TrainingDatasetService) SelectRandomAODSubset(path string, runCount, fi
 		}
 		aods = filtered
 		if len(aods) == 0 {
-			return nil, &ErrHandlerValidation{
+			return nil, nil, &ErrHandlerValidation{
 				Field: "minFileSizeMB",
 				Msg:   "is too high for this path",
 			}
@@ -76,14 +77,14 @@ func (s *TrainingDatasetService) SelectRandomAODSubset(path string, runCount, fi
 	}
 
 	if len(runNumbers) < runCount {
-		return nil, &ErrHandlerValidation{
+		return nil, nil, &ErrHandlerValidation{
 			Field: "runCount",
 			Msg:   fmt.Sprintf("is too high for this path (available runs: %d)", len(runNumbers)),
 		}
 	}
 
 	if len(eligibleRuns) < runCount {
-		return nil, &ErrHandlerValidation{
+		return nil, nil, &ErrHandlerValidation{
 			Field: "filesPerRun",
 			Msg:   fmt.Sprintf("is too high for selected run count (eligible runs: %d)", len(eligibleRuns)),
 		}
@@ -112,7 +113,7 @@ func (s *TrainingDatasetService) SelectRandomAODSubset(path string, runCount, fi
 		}
 	}
 
-	return selected, nil
+	return available, selected, nil
 }
 
 // uniformIndices returns k indices in [0, n) that are as uniformly spaced as

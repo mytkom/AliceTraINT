@@ -4,9 +4,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/mytkom/AliceTraINT/internal/db/models"
+	"github.com/mytkom/AliceTraINT/internal/db/repository"
 	"github.com/mytkom/AliceTraINT/internal/environment"
 	"github.com/mytkom/AliceTraINT/internal/middleware"
 	"github.com/mytkom/AliceTraINT/internal/service"
@@ -25,13 +28,43 @@ func NewTrainingMachineHandler(env *environment.Env, tmService service.ITraining
 	}
 }
 
+var machineListSortOptions = append([]taskListOption{{"activity", "Last activity"}}, taskListSortOptions...)
+
+func machineListFilters(r *http.Request) (repository.TrainingMachineListQuery, url.Values) {
+	values := r.URL.Query()
+	params := url.Values{}
+	query := repository.TrainingMachineListQuery{
+		Name: strings.TrimSpace(values.Get("name")), Sort: listSort(r, machineListSortOptions, params),
+		OwnerID: listOwnerID(r, params),
+	}
+	if query.Name != "" {
+		params.Set("name", query.Name)
+	}
+	return query, params
+}
+
 func (h *TrainingMachineHandler) Index(w http.ResponseWriter, r *http.Request) {
 	type TemplateData struct {
-		Title string
+		Title, Name, Sort, ListURL string
+		SortOptions                []taskListOption
+		OwnerSelect                searchableSelectData
 	}
 
-	err := h.ExecuteTemplate(w, "training-machines_index", TemplateData{
-		Title: "Training Machines",
+	query, params := machineListFilters(r)
+	owners, err := h.Service.OwnerChoices("", query.OwnerID)
+	if err != nil {
+		handleServiceError(w, r, err)
+		return
+	}
+	ownerSelect := searchableSelectData{
+		ID: "machine-owner", Name: "owner", Label: "Created by", SearchLabel: "Search people",
+		EmptyLabel: "Anyone", Selected: query.OwnerID, SearchURL: "/training-machines/filter-choices/owner",
+	}
+	listURL := url.URL{Path: "/training-machines/list", RawQuery: params.Encode()}
+	w.Header().Set("Cache-Control", "no-store")
+	err = h.ExecuteTemplate(w, "training-machines_index", TemplateData{
+		Title: "Training Machines", Name: query.Name, Sort: query.Sort, ListURL: listURL.String(),
+		SortOptions: machineListSortOptions, OwnerSelect: ownerSelect.withChoices(owners),
 	})
 
 	if err != nil {
@@ -43,6 +76,7 @@ func (h *TrainingMachineHandler) Index(w http.ResponseWriter, r *http.Request) {
 func (h *TrainingMachineHandler) List(w http.ResponseWriter, r *http.Request) {
 	type TemplateData struct {
 		TrainingMachines []models.TrainingMachine
+		UserID           uint
 	}
 
 	user, ok := middleware.GetLoggedUser(r)
@@ -51,7 +85,8 @@ func (h *TrainingMachineHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	trainingMachines, err := h.Service.GetAll(user.ID, utils.IsUserScoped(r))
+	query, _ := machineListFilters(r)
+	trainingMachines, err := h.Service.List(query)
 	if err != nil {
 		handleServiceError(w, r, err)
 		return
@@ -59,8 +94,22 @@ func (h *TrainingMachineHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	err = h.ExecuteTemplate(w, "training-machines_list", TemplateData{
 		TrainingMachines: trainingMachines,
+		UserID:           user.ID,
 	})
 	if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "unexpected internal server error", err)
+	}
+}
+
+func (h *TrainingMachineHandler) OwnerChoices(w http.ResponseWriter, r *http.Request) {
+	owners, err := h.Service.OwnerChoices(strings.TrimSpace(r.URL.Query().Get("q")), 0)
+	if err != nil {
+		handleServiceError(w, r, err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(owners); err != nil {
 		writeError(w, r, http.StatusInternalServerError, "unexpected internal server error", err)
 	}
 }
@@ -164,6 +213,7 @@ func (h *TrainingMachineHandler) Delete(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	utils.HTMXRefresh(w)
 	w.WriteHeader(http.StatusOK)
 }
 
@@ -175,15 +225,18 @@ func InitTrainingMachineRoutes(mux *http.ServeMux, env *environment.Env, hasher 
 	authMw := middleware.NewAuthMw(env.IAuthService, true)
 	validateHtmxMw := middleware.NewValidateHTMXMw()
 	blockHtmxMw := middleware.NewBlockHTMXMw()
+	errorPageMw := middleware.NewErrorPageMw(errorPage(env))
 
 	mux.Handle(fmt.Sprintf("GET /%s", prefix), middleware.Chain(
 		http.HandlerFunc(tmh.Index),
+		errorPageMw,
 		blockHtmxMw,
 		authMw,
 	))
 
 	mux.Handle(fmt.Sprintf("GET /%s/{id}", prefix), middleware.Chain(
 		http.HandlerFunc(tmh.Show),
+		errorPageMw,
 		blockHtmxMw,
 		authMw,
 	))
@@ -194,8 +247,14 @@ func InitTrainingMachineRoutes(mux *http.ServeMux, env *environment.Env, hasher 
 		authMw,
 	))
 
+	mux.Handle(fmt.Sprintf("GET /%s/filter-choices/owner", prefix), middleware.Chain(
+		http.HandlerFunc(tmh.OwnerChoices),
+		authMw,
+	))
+
 	mux.Handle(fmt.Sprintf("GET /%s/new", prefix), middleware.Chain(
 		http.HandlerFunc(tmh.New),
+		errorPageMw,
 		blockHtmxMw,
 		authMw,
 	))

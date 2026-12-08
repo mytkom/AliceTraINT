@@ -4,7 +4,7 @@ AliceTraINT trains machine-learning models for particle identification (PIDML) i
 
 ## Access
 
-You need a CERN account that is a member of the `wut-alice-pidml` e-group. Click **Login with CERN SSO** on the landing page; the e-group membership is checked there.
+You need a CERN account that is a member of the `wut-alice-pidml` e-group. Click **Sign in with CERN SSO** on the landing page; the e-group membership is checked there.
 
 These docs are readable without logging in.
 
@@ -38,21 +38,19 @@ A training dataset is a fixed list of simulated AOD files. A training task train
 
 This example trains models with the default settings on a small dataset: six files of the LHC26e9 production, two from each of three runs. It follows the task `lhc26e9_task0` on the dataset `26e9_test`.
 
-1. Open **Datasets** and click **Create Training Dataset**. In the directory list, open `/alice/sim/2026/LHC26e9/`. Under **Choose random subset**, set **Run count** to 3 and **Files per run** to 2, keep the minimum file size and click **Select Random Subset** ([Training datasets](/docs/training-datasets)).
+1. Open **Datasets** and click **Create Training Dataset**. In the directory list, open `/alice/sim/2026/LHC26e9/`. Click **Random subset**, set **Run count** to 3 and **Files per run** to 2, keep the minimum file size and click **Select Random Subset** ([Training datasets](/docs/training-datasets)).
 
-   ![Choose random subset with Run count 3, Files per run 2 and the directory /alice/sim/2026/LHC26e9/ open](/docs/static/1-user-guide/1-getting-started/dataset-random-subset.png)
+   ![Random subset settings with Run count 3 and Files per run 2, and the directory /alice/sim/2026/LHC26e9/ open](/docs/static/1-user-guide/1-getting-started/dataset-random-subset.png)
 
    The six selected files appear under **Selected files**. Enter the name `26e9_test`.
 
-   ![New dataset page with six files of LHC26e9 selected, in light mode on the left and dark mode on the right](/docs/static/1-user-guide/1-getting-started/dataset-new.png)
-
-   The app follows the colour mode of your system; the picture shows both.
+   ![New dataset page with six files of LHC26e9 selected and the name 26e9_test](/docs/static/1-user-guide/1-getting-started/dataset-new.png)
 
 2. Click **Submit**. After the lookup in MonALISA and CCDB, the dataset appears in the list.
 
-   ![Datasets list with 26e9_test, 6 files, 18.92 GB](/docs/static/1-user-guide/1-getting-started/datasets.png)
+   ![Datasets list with 26e9_test](/docs/static/1-user-guide/1-getting-started/datasets.png)
 
-3. Open **Tasks** and click **Create Training Task**. Enter the name `lhc26e9_task0`, choose `26e9_test`, tick **Use subsample** and keep the rest of the default configuration. Click **Submit**; the task is Queued ([Training tasks](/docs/training-tasks)).
+3. Open **Tasks** and click **Create Training Task**. Enter the name `lhc26e9_task0`, search for and select `26e9_test` under **Training dataset**, expand **Events**, tick **Use subsample** and keep the rest of the default configuration. Click **Submit**; the task is Queued ([Training tasks](/docs/training-tasks)).
 
    ![Task form with the name lhc26e9_task0, the dataset 26e9_test and Use subsample ticked](/docs/static/1-user-guide/1-getting-started/task-new.png)
 
@@ -60,9 +58,9 @@ This example trains models with the default settings on a small dataset: six fil
 
    ![Tasks list with lhc26e9_task0 in status Training](/docs/static/1-user-guide/1-getting-started/tasks-training.png)
 
-5. Open the task. The page shows the plots, the six ONNX files and the logs of each step ([Results and CCDB upload](/docs/results-and-ccdb-upload)).
+5. Open the task. The page shows the plots, the logs of each step and the six ONNX files ([Results and CCDB upload](/docs/results-and-ccdb-upload)).
 
-   ![Task page of lhc26e9_task0 with status Completed and the plot gallery](/docs/static/1-user-guide/1-getting-started/task-page.png)
+   ![Completed task lhc26e9_task0 with its Results atlas and log sidebar](/docs/static/1-user-guide/4-results-and-ccdb-upload/gallery.png)
 
 The next step of a real run is uploading the models to CCDB, which this example leaves out.
 

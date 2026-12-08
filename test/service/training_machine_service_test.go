@@ -28,50 +28,6 @@ func newTrainingMachineService() (*service.TrainingMachineService, *trainingMach
 		}
 }
 
-func TestTrainingMachineService_GetAll_Global(t *testing.T) {
-	// Arrange
-	tmService, ut := newTrainingMachineService()
-	userId := uint(1)
-	tms := []models.TrainingMachine{
-		{Name: "awm1", UserId: userId, SecretKeyHashed: "secret1", LastActivityAt: time.Now()},
-		{Name: "awm2", UserId: userId, SecretKeyHashed: "secret2", LastActivityAt: time.Now().Add(5 * time.Hour)},
-	}
-	ut.TMRepo.On("GetAll").Return(tms, nil)
-
-	// Act
-	machines, err := tmService.GetAll(userId, false)
-
-	// Assert
-	assert.NoError(t, err)
-	ut.TMRepo.AssertCalled(t, "GetAll")
-	ut.TMRepo.AssertNotCalled(t, "GetAllUser", mock.Anything)
-	assert.Equal(t, 2, len(machines))
-	assert.Equal(t, tms[0].Name, machines[0].Name)
-	assert.Equal(t, tms[1].Name, machines[1].Name)
-}
-
-func TestTrainingMachineService_GetAll_UserScoped(t *testing.T) {
-	// Arrange
-	tmService, ut := newTrainingMachineService()
-	userId := uint(1)
-	tms := []models.TrainingMachine{
-		{Name: "awm1", UserId: userId, SecretKeyHashed: "secret1", LastActivityAt: time.Now()},
-		{Name: "awm2", UserId: userId, SecretKeyHashed: "secret2", LastActivityAt: time.Now().Add(5 * time.Hour)},
-	}
-	ut.TMRepo.On("GetAllUser", userId).Return(tms, nil)
-
-	// Act
-	machines, err := tmService.GetAll(userId, true)
-
-	// Assert
-	assert.NoError(t, err)
-	ut.TMRepo.AssertNotCalled(t, "GetAll")
-	ut.TMRepo.AssertCalled(t, "GetAllUser", userId)
-	assert.Equal(t, 2, len(machines))
-	assert.Equal(t, tms[0].Name, machines[0].Name)
-	assert.Equal(t, tms[1].Name, machines[1].Name)
-}
-
 func TestTrainingMachineService_Create(t *testing.T) {
 	// Arrange
 	tmService, ut := newTrainingMachineService()

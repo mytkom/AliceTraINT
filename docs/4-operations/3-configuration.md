@@ -10,7 +10,7 @@ The web app reads its configuration from environment variables when it starts. V
 | `DB_PORT` | `5432` | PostgreSQL port |
 | `DB_USER` | `user` | Database user |
 | `DB_PASSWORD` | `password` | Database password |
-| `DB_NAME` | `AliceTraINT_db` | Database name. `make run-test` adds `_test` to it |
+| `DB_NAME` | `AliceTraINT_db` | Database name |
 | `DB_SSLMODE` | `disable` | PostgreSQL `sslmode`, for example `verify-full` |
 | `DB_SSL_CERT_PATH` | empty | CA certificate used to verify the database server (PostgreSQL `sslrootcert`) |
 
@@ -47,6 +47,7 @@ The redirect URL must also be registered in the application's settings in the [C
 | `JALIEN_CERT_CA_DIR` | empty | Directory with the ALICE grid CA certificates ([alien-cas](https://github.com/alisw/alien-cas)). When empty, the web app uses `~/.globus/certificates`, cloning alien-cas there if it is missing, then the usual grid locations, then the system certificates |
 | `JALIEN_TIMEOUT_SECONDS` | `180` | Timeout for connecting to JAliEn |
 | `ALICETRAINT_JALIEN_CACHE_MINUTES` | `60` | How long JAliEn directory listings and AOD searches are kept in memory |
+| `ALICETRAINT_DATASET_DRAFT_TTL` | `1h` | How long an inactive dataset draft stays in memory. Use a positive Go duration such as `30m` or `2h`. |
 | `MONALISA_URL` | `https://alimonitor.cern.ch` | MonALISA base URL |
 
 ## CCDB

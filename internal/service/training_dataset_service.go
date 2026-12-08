@@ -12,13 +12,15 @@ import (
 )
 
 type ITrainingDatasetService interface {
-	GetAll(loggedUserId uint, userScoped bool) ([]models.TrainingDataset, error)
+	List(query repository.TrainingDatasetListQuery) (repository.TrainingDatasetPage, error)
+	OwnerChoices(search string, selected uint) ([]repository.TrainingTaskFilterChoice, error)
+	Details(id uint, page int) (repository.TrainingDatasetDetails, error)
 	GetByID(id uint) (*models.TrainingDataset, error)
 	Create(td *models.TrainingDataset) error
 	Delete(userId uint, id uint) error
 	ExploreDirectory(path string) (*jalien.DirectoryContents, string, error)
 	FindAods(path string) ([]jalien.AODFile, error)
-	SelectRandomAODSubset(path string, runCount, filesPerRun int, minSizeBytes uint64) ([]jalien.AODFile, error)
+	SelectRandomAODSubset(path string, runCount, filesPerRun int, minSizeBytes uint64) (available, selected []jalien.AODFile, err error)
 }
 
 type TrainingDatasetService struct {
@@ -42,25 +44,6 @@ func NewTrainingDatasetService(repo *repository.RepositoryContext, jalien IJAliE
 	}
 }
 
-func (s *TrainingDatasetService) GetAll(loggedUserId uint, userScoped bool) ([]models.TrainingDataset, error) {
-	var trainingTasks []models.TrainingDataset
-	var err error
-
-	if userScoped {
-		trainingTasks, err = s.TrainingDataset.GetAllUser(loggedUserId)
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		trainingTasks, err = s.TrainingDataset.GetAll()
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	return trainingTasks, nil
-}
-
 func (s *TrainingDatasetService) GetByID(id uint) (*models.TrainingDataset, error) {
 	td, err := s.TrainingDataset.GetByID(id)
 
@@ -73,6 +56,33 @@ func (s *TrainingDatasetService) GetByID(id uint) (*models.TrainingDataset, erro
 	}
 
 	return td, nil
+}
+
+func (s *TrainingDatasetService) List(query repository.TrainingDatasetListQuery) (repository.TrainingDatasetPage, error) {
+	page, err := s.TrainingDataset.List(query)
+	if err != nil {
+		return page, InternalError("list training datasets", err)
+	}
+	return page, nil
+}
+
+func (s *TrainingDatasetService) OwnerChoices(search string, selected uint) ([]repository.TrainingTaskFilterChoice, error) {
+	choices, err := s.TrainingDataset.OwnerChoices(search, selected)
+	if err != nil {
+		return nil, InternalError("find training dataset owners", err)
+	}
+	return choices, nil
+}
+
+func (s *TrainingDatasetService) Details(id uint, page int) (repository.TrainingDatasetDetails, error) {
+	details, err := s.TrainingDataset.Details(id, page)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return details, errDatasetNotFound
+	}
+	if err != nil {
+		return details, InternalError("get training dataset details", err)
+	}
+	return details, nil
 }
 
 func (s *TrainingDatasetService) Create(td *models.TrainingDataset) error {
@@ -126,6 +136,8 @@ func (s *TrainingDatasetService) Delete(userId uint, id uint) error {
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return errDatasetNotFound
+		} else if errors.Is(err, repository.ErrNotOwner) {
+			return &ErrHandlerForbidden{Msg: "You can remove only your own training datasets."}
 		} else {
 			return InternalError("delete training dataset", err)
 		}

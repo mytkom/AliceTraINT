@@ -14,7 +14,6 @@ import (
 	"github.com/mytkom/AliceTraINT/internal/monalisa"
 	"github.com/mytkom/AliceTraINT/internal/service"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/mock"
 	"gorm.io/gorm"
 )
 
@@ -74,54 +73,6 @@ func newTrainingTaskService() (*service.TrainingTaskService, *trainingTaskServic
 		}
 }
 
-func TestTrainingTaskService_GetAll_Global(t *testing.T) {
-	// Arrange
-	ttService, ut := newTrainingTaskService()
-	userId := uint(1)
-	tdId := uint(1)
-	tmId := uint(1)
-	tts := []models.TrainingTask{
-		{Name: "task1", UserId: userId, Status: models.Queued, TrainingMachineId: nil, TrainingDatasetId: tdId, Configuration: ""},
-		{Name: "task2", UserId: userId, Status: models.Benchmarking, TrainingMachineId: &tmId, TrainingDatasetId: tdId, Configuration: ""},
-	}
-	ut.TTRepo.On("GetAll").Return(tts, nil)
-
-	// Act
-	tasks, err := ttService.GetAll(userId, false)
-
-	// Assert
-	assert.NoError(t, err)
-	ut.TTRepo.AssertCalled(t, "GetAll")
-	ut.TTRepo.AssertNotCalled(t, "GetAllUser", mock.Anything)
-	assert.Equal(t, 2, len(tasks))
-	assert.Equal(t, tts[0].Name, tasks[0].Name)
-	assert.Equal(t, tts[1].Name, tasks[1].Name)
-}
-
-func TestTrainingTaskService_GetAll_UserScoped(t *testing.T) {
-	// Arrange
-	ttService, ut := newTrainingTaskService()
-	userId := uint(1)
-	tdId := uint(1)
-	tmId := uint(1)
-	tts := []models.TrainingTask{
-		{Name: "task1", UserId: userId, Status: models.Queued, TrainingMachineId: nil, TrainingDatasetId: tdId, Configuration: ""},
-		{Name: "task2", UserId: userId, Status: models.Benchmarking, TrainingMachineId: &tmId, TrainingDatasetId: tdId, Configuration: ""},
-	}
-	ut.TTRepo.On("GetAllUser", userId).Return(tts, nil)
-
-	// Act
-	tasks, err := ttService.GetAll(userId, true)
-
-	// Assert
-	assert.NoError(t, err)
-	ut.TTRepo.AssertNotCalled(t, "GetAll")
-	ut.TTRepo.AssertCalled(t, "GetAllUser", userId)
-	assert.Equal(t, 2, len(tasks))
-	assert.Equal(t, tts[0].Name, tasks[0].Name)
-	assert.Equal(t, tts[1].Name, tasks[1].Name)
-}
-
 func TestTrainingTaskService_Create(t *testing.T) {
 	// Arrange
 	ttService, ut := newTrainingTaskService()
@@ -147,26 +98,9 @@ func TestTrainingTaskService_Create(t *testing.T) {
 	assert.Equal(t, (*uint)(nil), tt.TrainingMachineId)
 }
 
-func TestTrainingTaskService_GetHelpers(t *testing.T) {
-	// Arrange
+func TestTrainingTaskService_GetFieldGroups(t *testing.T) {
 	ttService, ut := newTrainingTaskService()
-	userId := uint(1)
-	otherUserId := uint(2)
-	tds := []models.TrainingDataset{
-		{Name: "LHC24b1b", UserId: otherUserId, AODFiles: []jalien.AODFile{}},
-		{Name: "LHC24b1b2", UserId: userId, AODFiles: []jalien.AODFile{}},
-	}
-	ut.TDRepo.On("GetAll").Return(tds, nil)
-
-	// Act
-	helpers, err := ttService.GetHelpers()
-
-	// Assert
-	assert.NoError(t, err)
-	ut.TDRepo.AssertCalled(t, "GetAll")
-	assert.Equal(t, tds[0].Name, helpers.TrainingDatasets[0].Name)
-	assert.Equal(t, tds[1].Name, helpers.TrainingDatasets[1].Name)
-	assert.True(t, reflect.DeepEqual(helpers.FieldGroups, ut.NNArch.FieldGroups))
+	assert.Equal(t, ut.NNArch.FieldGroups, ttService.GetFieldGroups())
 }
 
 func TestTrainingTaskService_GetByID_Queued(t *testing.T) {
@@ -182,21 +116,18 @@ func TestTrainingTaskService_GetByID_Queued(t *testing.T) {
 		TrainingDatasetId: tdId,
 		Configuration:     "",
 	}
-	ut.TTRepo.On("GetByID", ttId).Return(&tt, nil)
+	ut.TTRepo.On("GetDetailsByID", ttId).Return(&tt, nil)
 	ut.TTRepo.On("GetByType", ttId, models.Onnx).Return([]models.TrainingTaskResult{}, nil)
-	ut.TTRepo.On("GetByType", ttId, models.Image).Return([]models.TrainingTaskResult{}, nil)
 
 	// Act
 	ttWithRes, err := ttService.GetByID(ttId)
 
 	// Assert
 	assert.NoError(t, err)
-	ut.TTRepo.AssertCalled(t, "GetByID", ttId)
+	ut.TTRepo.AssertCalled(t, "GetDetailsByID", ttId)
 	ut.TTRRepo.AssertNotCalled(t, "GetByType", ttId, models.Onnx)
-	ut.TTRRepo.AssertNotCalled(t, "GetByType", ttId, models.Image)
 	assert.Equal(t, tt.Status, ttWithRes.TrainingTask.Status)
 	assert.Equal(t, []models.TrainingTaskResult(nil), ttWithRes.OnnxFiles)
-	assert.Equal(t, []models.TrainingTaskResult(nil), ttWithRes.ImageFiles)
 }
 
 func TestTrainingTaskService_GetByID_Training(t *testing.T) {
@@ -213,9 +144,8 @@ func TestTrainingTaskService_GetByID_Training(t *testing.T) {
 		TrainingDatasetId: tdId,
 		Configuration:     "",
 	}
-	ut.TTRepo.On("GetByID", ttId).Return(&tt, nil)
+	ut.TTRepo.On("GetDetailsByID", ttId).Return(&tt, nil)
 	ut.TTRRepo.On("GetByType", ttId, models.Onnx).Return([]models.TrainingTaskResult{}, nil)
-	ut.TTRRepo.On("GetByType", ttId, models.Image).Return([]models.TrainingTaskResult{}, nil)
 	ut.TTRRepo.On("GetByType", ttId, models.Log).Return([]models.TrainingTaskResult{}, nil)
 
 	// Act
@@ -223,12 +153,10 @@ func TestTrainingTaskService_GetByID_Training(t *testing.T) {
 
 	// Assert
 	assert.NoError(t, err)
-	ut.TTRepo.AssertCalled(t, "GetByID", ttId)
+	ut.TTRepo.AssertCalled(t, "GetDetailsByID", ttId)
 	ut.TTRRepo.AssertNotCalled(t, "GetByType", ttId, models.Onnx)
-	ut.TTRRepo.AssertCalled(t, "GetByType", ttId, models.Image)
 	assert.Equal(t, tt.Status, ttWithRes.TrainingTask.Status)
 	assert.Equal(t, []models.TrainingTaskResult(nil), ttWithRes.OnnxFiles)
-	assert.Equal(t, []models.TrainingTaskResult{}, ttWithRes.ImageFiles)
 	assert.Equal(t, []models.TrainingTaskResult{}, ttWithRes.LogFiles)
 }
 
@@ -256,9 +184,8 @@ func TestTrainingTaskService_GetByID_Benchmarking(t *testing.T) {
 			Name: "file.log", Path: "./file.log", Size: 12312,
 		}, TrainingTaskId: ttId},
 	}
-	ut.TTRepo.On("GetByID", ttId).Return(&tt, nil)
+	ut.TTRepo.On("GetDetailsByID", ttId).Return(&tt, nil)
 	ut.TTRRepo.On("GetByType", ttId, models.Onnx).Return(onnxFiles, nil)
-	ut.TTRRepo.On("GetByType", ttId, models.Image).Return([]models.TrainingTaskResult{}, nil)
 	ut.TTRRepo.On("GetByType", ttId, models.Log).Return(logFiles, nil)
 
 	// Act
@@ -266,12 +193,10 @@ func TestTrainingTaskService_GetByID_Benchmarking(t *testing.T) {
 
 	// Assert
 	assert.NoError(t, err)
-	ut.TTRepo.AssertCalled(t, "GetByID", ttId)
+	ut.TTRepo.AssertCalled(t, "GetDetailsByID", ttId)
 	ut.TTRRepo.AssertCalled(t, "GetByType", ttId, models.Onnx)
-	ut.TTRRepo.AssertCalled(t, "GetByType", ttId, models.Image)
 	assert.Equal(t, tt.Status, ttWithRes.TrainingTask.Status)
 	assert.True(t, reflect.DeepEqual(onnxFiles, ttWithRes.OnnxFiles))
-	assert.Equal(t, []models.TrainingTaskResult{}, ttWithRes.ImageFiles)
 	assert.True(t, reflect.DeepEqual(logFiles, ttWithRes.LogFiles))
 }
 
@@ -299,14 +224,8 @@ func TestTrainingTaskService_GetByID_Completed(t *testing.T) {
 			Name: "file.log", Path: "./file.log", Size: 12312,
 		}, TrainingTaskId: ttId},
 	}
-	imageFiles := []models.TrainingTaskResult{
-		{Name: "Image result file", Type: models.Image, Description: "image", FileId: 2, File: models.File{
-			Name: "file.png", Path: "./file.png", Size: 12312231,
-		}, TrainingTaskId: ttId},
-	}
-	ut.TTRepo.On("GetByID", ttId).Return(&tt, nil)
+	ut.TTRepo.On("GetDetailsByID", ttId).Return(&tt, nil)
 	ut.TTRRepo.On("GetByType", ttId, models.Onnx).Return(onnxFiles, nil)
-	ut.TTRRepo.On("GetByType", ttId, models.Image).Return(imageFiles, nil)
 	ut.TTRRepo.On("GetByType", ttId, models.Log).Return(logFiles, nil)
 
 	// Act
@@ -314,12 +233,10 @@ func TestTrainingTaskService_GetByID_Completed(t *testing.T) {
 
 	// Assert
 	assert.NoError(t, err)
-	ut.TTRepo.AssertCalled(t, "GetByID", ttId)
+	ut.TTRepo.AssertCalled(t, "GetDetailsByID", ttId)
 	ut.TTRRepo.AssertCalled(t, "GetByType", ttId, models.Onnx)
-	ut.TTRRepo.AssertCalled(t, "GetByType", ttId, models.Image)
 	assert.Equal(t, tt.Status, ttWithRes.TrainingTask.Status)
 	assert.True(t, reflect.DeepEqual(onnxFiles, ttWithRes.OnnxFiles))
-	assert.True(t, reflect.DeepEqual(imageFiles, ttWithRes.ImageFiles))
 	assert.True(t, reflect.DeepEqual(logFiles, ttWithRes.LogFiles))
 }
 
@@ -347,14 +264,8 @@ func TestTrainingTaskService_GetByID_Uploaded(t *testing.T) {
 			Name: "file.log", Path: "./file.log", Size: 12312,
 		}, TrainingTaskId: ttId},
 	}
-	imageFiles := []models.TrainingTaskResult{
-		{Name: "Image result file", Type: models.Image, Description: "image", FileId: 2, File: models.File{
-			Name: "file.png", Path: "./file.png", Size: 12312231,
-		}, TrainingTaskId: ttId},
-	}
-	ut.TTRepo.On("GetByID", ttId).Return(&tt, nil)
+	ut.TTRepo.On("GetDetailsByID", ttId).Return(&tt, nil)
 	ut.TTRRepo.On("GetByType", ttId, models.Onnx).Return(onnxFiles, nil)
-	ut.TTRRepo.On("GetByType", ttId, models.Image).Return(imageFiles, nil)
 	ut.TTRRepo.On("GetByType", ttId, models.Log).Return(logFiles, nil)
 
 	// Act
@@ -362,12 +273,10 @@ func TestTrainingTaskService_GetByID_Uploaded(t *testing.T) {
 
 	// Assert
 	assert.NoError(t, err)
-	ut.TTRepo.AssertCalled(t, "GetByID", ttId)
+	ut.TTRepo.AssertCalled(t, "GetDetailsByID", ttId)
 	ut.TTRRepo.AssertCalled(t, "GetByType", ttId, models.Onnx)
-	ut.TTRRepo.AssertCalled(t, "GetByType", ttId, models.Image)
 	assert.Equal(t, tt.Status, ttWithRes.TrainingTask.Status)
 	assert.True(t, reflect.DeepEqual(onnxFiles, ttWithRes.OnnxFiles))
-	assert.True(t, reflect.DeepEqual(imageFiles, ttWithRes.ImageFiles))
 	assert.True(t, reflect.DeepEqual(logFiles, ttWithRes.LogFiles))
 }
 

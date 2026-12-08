@@ -25,7 +25,7 @@ func TestTrainingTaskResultRepository_Create(t *testing.T) {
 
 	mock.ExpectBegin()
 	mock.ExpectQuery(`INSERT INTO "training_task_results" (.+) RETURNING "id"`).
-		WithArgs(AnyTime(), AnyTime(), AnyTime(), ttr.Name, ttr.Type, ttr.Description, ttr.FileId, ttr.TrainingTaskId).
+		WithArgs(AnyTime(), AnyTime(), AnyTime(), ttr.Name, ttr.Type, ttr.Description, ttr.Category, ttr.FileId, ttr.TrainingTaskId).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(1))
 	mock.ExpectCommit()
 
@@ -57,10 +57,10 @@ func TestTrainingTaskResultRepository_GetAll(t *testing.T) {
 		},
 	}
 
-	taskRows := sqlmock.NewRows([]string{"id", "name", "type", "description", "file_id", "training_task_id"})
+	taskRows := sqlmock.NewRows([]string{"id", "name", "type", "description", "category", "file_id", "training_task_id"})
 
 	for i, ttr := range ttrs {
-		taskRows = taskRows.AddRow(i+1, ttr.Name, ttr.Type, ttr.Description, ttr.FileId, ttr.TrainingTaskId)
+		taskRows = taskRows.AddRow(i+1, ttr.Name, ttr.Type, ttr.Description, ttr.Category, ttr.FileId, ttr.TrainingTaskId)
 	}
 
 	mock.ExpectQuery(`SELECT .* FROM "training_task_results" LEFT JOIN "files" .* WHERE "training_task_id" = (.+) AND .* ORDER BY "training_task_results"."created_at" desc`).
@@ -97,10 +97,10 @@ func TestTrainingTaskResultRepository_GetByType(t *testing.T) {
 		},
 	}
 
-	taskRows := sqlmock.NewRows([]string{"id", "name", "type", "description", "file_id", "training_task_id"})
+	taskRows := sqlmock.NewRows([]string{"id", "name", "type", "description", "category", "file_id", "training_task_id"})
 
 	for i, ttr := range ttrs {
-		taskRows = taskRows.AddRow(i+1, ttr.Name, ttr.Type, ttr.Description, ttr.FileId, ttr.TrainingTaskId)
+		taskRows = taskRows.AddRow(i+1, ttr.Name, ttr.Type, ttr.Description, ttr.Category, ttr.FileId, ttr.TrainingTaskId)
 	}
 
 	mock.ExpectQuery(`SELECT .* FROM "training_task_results" LEFT JOIN "files" .* WHERE "training_task_id" = (.+) AND "type" = (.*) AND .* ORDER BY "training_task_results"."created_at" desc`).
@@ -128,8 +128,8 @@ func TestTrainingTaskResultRepository_GetById(t *testing.T) {
 		TrainingTaskId: 1,
 	}
 
-	rows := sqlmock.NewRows([]string{"id", "name", "type", "description", "file_id", "training_task_id"})
-	rows = rows.AddRow(1, ttr.Name, ttr.Type, ttr.Description, ttr.FileId, ttr.TrainingTaskId)
+	rows := sqlmock.NewRows([]string{"id", "name", "type", "description", "category", "file_id", "training_task_id"})
+	rows = rows.AddRow(1, ttr.Name, ttr.Type, ttr.Description, ttr.Category, ttr.FileId, ttr.TrainingTaskId)
 	mock.ExpectQuery("SELECT (.*) FROM \"training_task_results\" LEFT JOIN \"files\" (.+) WHERE \"training_task_results\".\"id\" = (.+) LIMIT (.+)").
 		WillReturnRows(rows)
 

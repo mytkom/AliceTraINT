@@ -51,7 +51,7 @@ See [Configuration](/docs/configuration) and [Diagrams](/docs/updating-docs#sec-
 Images use an absolute path under `/docs/static/`, which serves the `docs/` directory. A relative path does not work, because page URLs do not include the group folder.
 
 ```markdown
-![New dataset page with four files selected](/docs/static/1-user-guide/2-training-datasets/files-selected.png)
+![New dataset page showing page 2 of available and selected files](/docs/static/1-user-guide/2-training-datasets/files-selected.png)
 ```
 
 Raw HTML is not rendered. The web app drops it and logs a warning naming the file at startup. HTML comments are allowed and are not shown.

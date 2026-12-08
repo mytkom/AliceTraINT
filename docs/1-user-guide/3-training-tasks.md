@@ -2,17 +2,41 @@
 
 A training task trains one configuration on one training dataset. It waits in a queue until a training machine takes it, and the machine sends back logs, ONNX models and plots.
 
+## Browsing training tasks
+
+Open **Tasks** in the navigation. On narrow screens, open the menu first.
+Select a task name to view its details. The **Status** column shows the current
+state. On narrow screens, scroll the table horizontally to see all columns.
+
+Tasks are shown 25 at a time, newest first. Use **Previous** and **Next** below
+the table to move between pages. You can filter by task name, creator, training
+dataset, status, and creation dates in UTC. The list shows times in UTC too. **Created from** includes the chosen
+day. **Created before** excludes the chosen day and everything after it. Type
+dates as DD/MM/YYYY or use the calendar.
+Open **Created by** or **Training dataset** to search and select an option. Creator search matches
+names and usernames. Task name searches match part of the name. Choose a sort
+order and click **Apply** to start at the first page. **Clear** restores the
+default list.
+
+The address records your filters, sort order and page. You can reload the view,
+bookmark it, or return to it with the browser’s Back and Forward buttons.
+
+The theme follows your device until you use the **Dark mode** button. The app
+remembers your choice in the current browser.
+
 ## Creating a task
 
-Open **Tasks** and click **Create Training Task**. Enter a **Task name**, choose a **Training dataset** and adjust the configuration below, then click **Submit**. The new task is Queued.
+Open **Tasks** and click **Create Training Task**. Enter a **Task name**, search for and select a **Training dataset** and adjust the configuration below, then click **Submit**. The new task is Queued.
 
 ![Task form with the name, the dataset, the Events group with Use subsample ticked, and the Data group](/docs/static/1-user-guide/3-training-tasks/task-form.png)
 
-Task names are unique within a dataset, so the same name can be used again on another dataset. You can choose only your own datasets.
+Task names are unique within a dataset, so the same name can be used again on another dataset. You can choose from active datasets.
 
 ## Configuration
 
-The form groups its settings as follows. Every setting has a short description on the form, and the defaults are a reasonable start.
+Select a group heading to expand or collapse its settings. Data starts open, and you can keep several groups open at once. Collapsing a group keeps its current values. If a field in a collapsed group needs a correction, submitting the form opens that group and takes you to the field.
+
+Every setting has a short description on the form, and the defaults are a reasonable start.
 
 | Group | What it sets |
 |---|---|
@@ -23,7 +47,7 @@ The form groups its settings as follows. Every setting has a short description o
 | Validation | How often the model is validated during training |
 | General | The random seed |
 
-Keep **Use subsample** ticked, with the default **Count** of 400000 or another value. The training module currently needs a count, and a task without one fails as soon as a training machine takes it.
+Expand **Events** and tick **Use subsample**, then keep the default **Count** of 400000 or enter another value. The training module currently needs a count, and a task without one fails as soon as a training machine takes it.
 
 **Architecture** in the Model group selects one of seven models. The form then shows only the settings of that model.
 
@@ -41,9 +65,11 @@ Only Attention, the default, is currently supported. The other architectures are
 
 ## Reusing a configuration
 
-On a task's page, **Reuse in new task** opens the form with that task's dataset and configuration filled in, and its name followed by "(copy)". **Copy JSON** copies the configuration to the clipboard.
+On a task’s page, **Task details** below the plots links to the training dataset and its file summary. Removed datasets retain their name.
 
-To run a failed task again, use **Reuse in new task**. Tasks cannot be edited or removed.
+Under **Configuration**, **Reuse in new task** opens the form with that task's dataset and configuration filled in, and its name followed by "(copy)". **Copy JSON** copies the configuration to the clipboard.
+
+To run one of your own failed tasks again, click **Restart task** next to its status and confirm. The task returns to Queued with the same name, dataset and configuration. Its plots and ONNX files are removed, and its logs stay. To change the configuration first, use **Reuse in new task** instead. Tasks cannot be edited or removed.
 
 ## How tasks are assigned
 
@@ -60,12 +86,12 @@ All tasks wait in one shared queue. A training machine that asks for work gets t
 | Uploaded | The models were uploaded to CCDB |
 | Failed | A step failed on the training machine |
 
-A task moves forward through these statuses, and only the training machine or a CCDB upload changes them. Reuploading an Uploaded task keeps it Uploaded.
+A task moves forward through these statuses, and only the training machine or a CCDB upload changes them, except that **Restart task** returns a Failed task to Queued. Reuploading an Uploaded task keeps it Uploaded.
 
 ```mermaid
 stateDiagram-v2
   accTitle: Task status lifecycle
-  accDescr: A new task is Queued. A training machine takes it and it becomes Training, which covers preparing the dataset and training. It becomes Benchmarking while plots are made, then Completed. Uploading to CCDB makes it Uploaded. Training or Benchmarking can end in Failed.
+  accDescr: A new task is Queued. A training machine takes it and it becomes Training, which covers preparing the dataset and training. It becomes Benchmarking while plots are made, then Completed. Uploading to CCDB makes it Uploaded. Training or Benchmarking can end in Failed, and the task's owner can restart a Failed task, which returns it to Queued.
 
   [*] --> Queued: task created
   Queued --> Training: machine takes the task
@@ -74,11 +100,12 @@ stateDiagram-v2
   Completed --> Uploaded: upload to CCDB
   Training --> Failed
   Benchmarking --> Failed
+  Failed --> Queued: owner restarts the task
 ```
 
 ## Troubleshooting
 
 | Problem | Solution |
 |---|---|
-| The task is Failed | Open the task and read its logs, starting with the error log of the last step ([Logs](/docs/results-and-ccdb-upload#sec-logs)) |
+| The task is Failed | Open the task and read its logs, starting with the error log of the last step ([Logs](/docs/results-and-ccdb-upload#sec-logs)). Restart it once the cause is fixed |
 | The task stays Queued or Training for a long time | Check on **Machines** that a training machine is active, and ask its owner |

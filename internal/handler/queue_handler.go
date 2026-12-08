@@ -150,6 +150,7 @@ func (qh *QueueHandler) CreateTrainingTaskResult(w http.ResponseWriter, r *http.
 		r.Form.Get("name"),
 		r.Form.Get("description"),
 		r.Form.Get("file-type"),
+		r.Form.Get("category"),
 	)
 	if err != nil {
 		writeError(w, r, http.StatusUnprocessableEntity, "cannot create training task result", err)

@@ -10,6 +10,7 @@ type TrainingTaskResultRepository interface {
 	Create(ttr *models.TrainingTaskResult) error
 	GetByID(id uint) (*models.TrainingTaskResult, error)
 	GetByType(ttId uint, resultType models.TrainingTaskResultType) ([]models.TrainingTaskResult, error)
+	Plots(taskID uint, search, category string, page int) (PlotPage, error)
 	GetAll(taskId uint) ([]models.TrainingTaskResult, error)
 	Update(ttr *models.TrainingTaskResult) error
 	Delete(id uint) error
@@ -114,4 +115,9 @@ func (m *MockTrainingTaskResultRepository) Update(ttr *models.TrainingTaskResult
 func (m *MockTrainingTaskResultRepository) Delete(id uint) error {
 	args := m.Called(id)
 	return args.Error(0)
+}
+
+func (m *MockTrainingTaskResultRepository) Plots(taskID uint, search, category string, page int) (PlotPage, error) {
+	args := m.Called(taskID, search, category, page)
+	return args.Get(0).(PlotPage), args.Error(1)
 }

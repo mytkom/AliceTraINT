@@ -12,20 +12,15 @@ import (
 
 type TrainingTaskWithResults struct {
 	TrainingTask *models.TrainingTask
-	ImageFiles   []models.TrainingTaskResult
 	OnnxFiles    []models.TrainingTaskResult
 	LogFiles     []models.TrainingTaskResult
 }
 
-type TrainingTaskHelpers struct {
-	TrainingDatasets []models.TrainingDataset
-	FieldGroups      []NNFieldGroup
-}
-
 type ITrainingTaskService interface {
 	Create(tm *models.TrainingTask) error
-	GetAll(loggedUserId uint, userScoped bool) ([]models.TrainingTask, error)
-	GetHelpers() (*TrainingTaskHelpers, error)
+	List(query repository.TrainingTaskListQuery) (repository.TrainingTaskPage, error)
+	FilterChoices(filter, search string, selected uint) ([]repository.TrainingTaskFilterChoice, error)
+	GetFieldGroups() []NNFieldGroup
 	GetByID(id uint) (*TrainingTaskWithResults, error)
 	UploadOnnxResults(id uint) error
 	Restart(userId uint, id uint) error
@@ -70,52 +65,33 @@ func (s *TrainingTaskService) Create(tt *models.TrainingTask) error {
 	return nil
 }
 
-func (s *TrainingTaskService) GetAll(loggedUserId uint, userScoped bool) ([]models.TrainingTask, error) {
-	var trainingTasks []models.TrainingTask
-	var err error
-
-	if userScoped {
-		trainingTasks, err = s.TrainingTask.GetAllUser(loggedUserId)
-		if err != nil {
-			return nil, InternalError("get training tasks", err)
-		}
-	} else {
-		trainingTasks, err = s.TrainingTask.GetAll()
-		if err != nil {
-			return nil, InternalError("get training tasks", err)
-		}
+func (s *TrainingTaskService) List(query repository.TrainingTaskListQuery) (repository.TrainingTaskPage, error) {
+	page, err := s.TrainingTask.List(query)
+	if err != nil {
+		return page, InternalError("get training tasks", err)
 	}
-
-	return trainingTasks, nil
+	return page, nil
 }
 
-func (s *TrainingTaskService) GetHelpers() (*TrainingTaskHelpers, error) {
-	trainingDatasets, err := s.TrainingDataset.GetAll()
+func (s *TrainingTaskService) FilterChoices(filter, search string, selected uint) ([]repository.TrainingTaskFilterChoice, error) {
+	choices, err := s.TrainingTask.FilterChoices(filter, search, selected)
 	if err != nil {
-		return nil, InternalError("get training task helpers", err)
+		return nil, InternalError("get task filter choices", err)
 	}
+	return choices, nil
+}
 
-	return &TrainingTaskHelpers{
-		TrainingDatasets: trainingDatasets,
-		FieldGroups:      s.NNArch.GetFieldGroups(),
-	}, nil
+func (s *TrainingTaskService) GetFieldGroups() []NNFieldGroup {
+	return s.NNArch.GetFieldGroups()
 }
 
 func (s *TrainingTaskService) GetByID(id uint) (*TrainingTaskWithResults, error) {
-	trainingTask, err := s.TrainingTask.GetByID(uint(id))
+	trainingTask, err := s.TrainingTask.GetDetailsByID(id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, errTaskNotFound
 		} else {
 			return nil, InternalError("get training task by id", err)
-		}
-	}
-
-	var imageFiles []models.TrainingTaskResult
-	if trainingTask.Status >= models.Training {
-		imageFiles, err = s.TrainingTaskResult.GetByType(trainingTask.ID, models.Image)
-		if err != nil {
-			return nil, InternalError("get training task image results", err)
 		}
 	}
 
@@ -137,7 +113,6 @@ func (s *TrainingTaskService) GetByID(id uint) (*TrainingTaskWithResults, error)
 
 	return &TrainingTaskWithResults{
 		TrainingTask: trainingTask,
-		ImageFiles:   imageFiles,
 		OnnxFiles:    onnxFiles,
 		LogFiles:     logFiles,
 	}, nil

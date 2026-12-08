@@ -102,6 +102,7 @@ Stores one file of the task. The body is `multipart/form-data` with these fields
 | `file-type` | The result type number (see the table below) |
 | `name` | Name shown on the task page, for example `proton.onnx` |
 | `description` | Description shown for logs |
+| `category` | Optional text for image results (file type 1), for example `Validation curves`. Omit it or leave it blank to leave the plot uncategorized. |
 
 The web app saves the file in its data directory under the current date and returns the new result as JSON.
 
@@ -131,7 +132,7 @@ curl -X POST -H "Secret-Id: <secret key>" \
 
 | Result type | Number | Shown on the task page |
 |---|---|---|
-| Log | 0 | Under **Log Files** |
-| Image | 1 | In **Image Results Gallery** |
-| ONNX model | 2 | Under **ONNX Files** |
+| Log | 0 | Under **Log files** |
+| Image | 1 | In **Results atlas** |
+| ONNX model | 2 | Under **ONNX files** |
 | CSV metrics | 3 | Not shown; the training module uploads them, and the web app stores them |

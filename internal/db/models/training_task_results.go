@@ -33,6 +33,7 @@ type TrainingTaskResult struct {
 	Name           string
 	Type           TrainingTaskResultType
 	Description    string
+	Category       *string `gorm:"type:text" json:",omitempty"`
 	FileId         uint
 	File           File
 	TrainingTaskId uint
